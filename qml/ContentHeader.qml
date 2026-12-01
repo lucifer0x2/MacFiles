@@ -10,6 +10,7 @@ Rectangle {
     signal dragStarted()
     signal zoomRequested()
     signal searchClosed()
+    signal viewMenuRequested(real x, real y) // where the menu should open, in scene coordinates
 
     color: Theme.headerbarBg
 
@@ -51,12 +52,13 @@ Rectangle {
         id: bar
         anchors.left: forwardButton.right
         anchors.leftMargin: 6
-        anchors.right: parent.right
+        anchors.right: viewToggle.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         height: 34
         radius: Theme.radiusButton
         color: Theme.hoverBg
+        clip: true // a long path must not run under the buttons
         border.width: root.searchActive && searchField.activeFocus ? 2 : 0
         border.color: Theme.accentBg
 
@@ -126,6 +128,31 @@ Rectangle {
                 color: Theme.dimFg
                 font.pixelSize: Theme.fontSize
             }
+        }
+    }
+
+    // Shows the view a click switches to, as upstream does.
+    HeaderButton {
+        id: viewToggle
+        objectName: "viewToggle"
+        anchors.right: viewMenu.left
+        anchors.verticalCenter: parent.verticalCenter
+        icon: ViewSettings.grid ? "view-list-symbolic" : "view-grid-symbolic"
+        accessibleName: ViewSettings.grid ? qsTr("List View") : qsTr("Grid View")
+        onClicked: ViewSettings.grid = !ViewSettings.grid
+    }
+
+    HeaderButton {
+        id: viewMenu
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: 24
+        icon: "pan-down-symbolic"
+        accessibleName: qsTr("View Options")
+        onClicked: {
+            const corner = viewMenu.mapToItem(null, viewMenu.width, viewMenu.height + 4)
+            root.viewMenuRequested(corner.x, corner.y)
         }
     }
 

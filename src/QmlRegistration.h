@@ -2,6 +2,8 @@
 
 class AppController;
 class FileClipboard;
+class QQmlEngine;
+class ViewSettings;
 namespace core {
 class FileOperations;
 class FolderModel;
@@ -18,6 +20,10 @@ struct QmlBackend {
     core::FileOperations *operations;
     FileClipboard *clipboard;
     AppController *controller;
+    ViewSettings *view;
 };
 
 void registerQmlBackend(const QmlBackend &backend);
+
+// Adds the image providers the QML module uses (`image://icon/...`, `image://thumbnail/...`).
+void installImageProviders(QQmlEngine *engine);

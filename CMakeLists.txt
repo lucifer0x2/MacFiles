@@ -11,8 +11,11 @@ qt_standard_project_setup(REQUIRES 6.9)
 # --- core: no UI, no platform headers ---------------------------------------
 add_library(nautilus_core STATIC
     src/core/FileOperations.cpp src/core/FileOperations.h
+    src/core/FileIcons.cpp src/core/FileIcons.h
     src/core/FileSystem.cpp src/core/FileSystem.h
+    src/core/FolderEntry.h
     src/core/FolderModel.cpp src/core/FolderModel.h
+    src/core/FolderSort.cpp src/core/FolderSort.h
     src/core/Places.cpp src/core/Places.h)
 target_include_directories(nautilus_core PUBLIC src)
 target_link_libraries(nautilus_core PUBLIC Qt6::Core Qt6::Concurrent)
@@ -35,11 +38,13 @@ add_library(nautilus_platform STATIC
     src/platform/macos/WindowChrome.mm src/platform/macos/WindowChrome.h
     src/platform/macos/Workspace.mm src/platform/macos/Workspace.h
     src/platform/macos/Pointer.mm src/platform/macos/Pointer.h
-    src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h)
+    src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h
+    src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h)
 target_include_directories(nautilus_platform PUBLIC src)
 target_link_libraries(nautilus_platform PUBLIC Qt6::Gui "-framework AppKit")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
     src/platform/macos/Pointer.mm src/platform/macos/FileDrag.mm
+    src/platform/macos/SvgRender.mm
     PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
@@ -47,7 +52,10 @@ qt_add_library(nautilus_ui STATIC
     src/AppController.cpp src/AppController.h
     src/DragImage.cpp src/DragImage.h
     src/FileClipboard.cpp src/FileClipboard.h
-    src/QmlRegistration.cpp src/QmlRegistration.h)
+    src/IconProvider.cpp src/IconProvider.h
+    src/QmlRegistration.cpp src/QmlRegistration.h
+    src/ThumbnailProvider.cpp src/ThumbnailProvider.h
+    src/ViewSettings.cpp src/ViewSettings.h)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(nautilus_ui
     URI Nautilus
@@ -59,14 +67,18 @@ qt_add_qml_module(nautilus_ui
         qml/AppMenuBar.qml
         qml/Sidebar.qml
         qml/ContentHeader.qml
-        qml/FileList.qml
+        qml/FileView.qml
+        qml/FileItem.qml
         qml/FileRow.qml
+        qml/FileCell.qml
+        qml/ListHeader.qml
         qml/FileActions.qml
         qml/FileMenus.qml
         qml/NameDialog.qml
         qml/ConflictDialog.qml
         qml/SettingsWindow.qml
         qml/components/Icon.qml
+        qml/components/FileThumbnail.qml
         qml/components/HeaderButton.qml
         qml/components/SidebarRow.qml
         qml/components/ThemeCard.qml
@@ -95,7 +107,43 @@ qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/go-jump-symbolic.svg
     assets/icons/system-file-manager-symbolic.svg
     assets/icons/folder.svg
-    assets/icons/text-x-generic.svg)
+    assets/icons/text-x-generic.svg
+    assets/icons/application-certificate.svg
+    assets/icons/application-x-addon.svg
+    assets/icons/application-x-executable.svg
+    assets/icons/application-x-firmware.svg
+    assets/icons/application-x-generic.svg
+    assets/icons/application-x-sharedlib.svg
+    assets/icons/audio-x-generic.svg
+    assets/icons/folder-documents.svg
+    assets/icons/folder-download.svg
+    assets/icons/folder-music.svg
+    assets/icons/folder-pictures.svg
+    assets/icons/folder-publicshare.svg
+    assets/icons/folder-videos.svg
+    assets/icons/font-x-generic.svg
+    assets/icons/image-x-generic.svg
+    assets/icons/model.svg
+    assets/icons/object-select-symbolic.svg
+    assets/icons/package-x-generic.svg
+    assets/icons/pan-down-symbolic.svg
+    assets/icons/pan-up-symbolic.svg
+    assets/icons/text-html.svg
+    assets/icons/text-x-preview.svg
+    assets/icons/text-x-script.svg
+    assets/icons/user-desktop.svg
+    assets/icons/video-x-generic.svg
+    assets/icons/view-grid-symbolic.svg
+    assets/icons/view-list-symbolic.svg
+    assets/icons/x-office-addressbook.svg
+    assets/icons/x-office-document-template.svg
+    assets/icons/x-office-document.svg
+    assets/icons/x-office-drawing.svg
+    assets/icons/x-office-presentation-template.svg
+    assets/icons/x-office-presentation.svg
+    assets/icons/x-office-spreadsheet-template.svg
+    assets/icons/x-office-spreadsheet.svg
+    assets/icons/x-package-repository.svg)
 target_include_directories(nautilus_ui PUBLIC src)
 target_link_libraries(nautilus_ui PUBLIC
     nautilus_core nautilus_theme nautilus_platform Qt6::Quick Qt6::Qml)
@@ -121,3 +169,12 @@ add_test(NAME tst_fileops COMMAND tst_fileops)
 qt_add_executable(tst_ui tests/tst_ui.cpp)
 target_link_libraries(tst_ui PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)
 add_test(NAME tst_ui COMMAND tst_ui)
+
+qt_add_executable(tst_folder tests/tst_folder.cpp)
+target_link_libraries(tst_folder PRIVATE nautilus_core Qt6::Test)
+target_compile_definitions(tst_folder PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME tst_folder COMMAND tst_folder)
+
+qt_add_executable(tst_views tests/tst_views.cpp)
+target_link_libraries(tst_views PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)
+add_test(NAME tst_views COMMAND tst_views)

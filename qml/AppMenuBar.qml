@@ -107,6 +107,82 @@ Platform.MenuBar {
     Platform.Menu {
         title: qsTr("View")
 
+        Platform.MenuItem {
+            text: qsTr("as Grid")
+            shortcut: "Ctrl+1"
+            checkable: true
+            checked: ViewSettings.grid
+            onTriggered: ViewSettings.grid = true
+        }
+        Platform.MenuItem {
+            text: qsTr("as List")
+            shortcut: "Ctrl+2"
+            checkable: true
+            checked: !ViewSettings.grid
+            onTriggered: ViewSettings.grid = false
+        }
+        Platform.MenuSeparator {}
+        Platform.MenuItem {
+            text: qsTr("Zoom In")
+            shortcut: StandardKey.ZoomIn
+            enabled: ViewSettings.canZoomIn
+            onTriggered: ViewSettings.zoomIn()
+        }
+        Platform.MenuItem {
+            text: qsTr("Zoom Out")
+            shortcut: StandardKey.ZoomOut
+            enabled: ViewSettings.canZoomOut
+            onTriggered: ViewSettings.zoomOut()
+        }
+        Platform.MenuItem {
+            text: qsTr("Reset Zoom")
+            shortcut: "Ctrl+0"
+            onTriggered: ViewSettings.resetZoom()
+        }
+        Platform.MenuSeparator {}
+        Platform.Menu {
+            title: qsTr("Sort By")
+            Platform.MenuItem {
+                text: qsTr("Name")
+                checkable: true
+                checked: ViewSettings.sortKey === 0
+                onTriggered: ViewSettings.setSort(0, false)
+            }
+            Platform.MenuItem {
+                text: qsTr("Size")
+                checkable: true
+                checked: ViewSettings.sortKey === 1
+                onTriggered: ViewSettings.setSort(1, true)
+            }
+            Platform.MenuItem {
+                text: qsTr("Modified")
+                checkable: true
+                checked: ViewSettings.sortKey === 2
+                onTriggered: ViewSettings.setSort(2, true)
+            }
+            Platform.MenuItem {
+                text: qsTr("Type")
+                checkable: true
+                checked: ViewSettings.sortKey === 3
+                onTriggered: ViewSettings.setSort(3, false)
+            }
+            Platform.MenuSeparator {}
+            Platform.MenuItem {
+                text: qsTr("Reversed Order")
+                checkable: true
+                checked: ViewSettings.sortDescending
+                onTriggered: ViewSettings.setSort(ViewSettings.sortKey, !ViewSettings.sortDescending)
+            }
+        }
+        Platform.MenuItem {
+            text: qsTr("Show Hidden Files")
+            shortcut: "Ctrl+Shift+."
+            checkable: true
+            checked: ViewSettings.showHidden
+            onTriggered: ViewSettings.showHidden = !ViewSettings.showHidden
+        }
+        Platform.MenuSeparator {}
+
         Platform.Menu {
             id: themeMenu
             title: qsTr("Theme")

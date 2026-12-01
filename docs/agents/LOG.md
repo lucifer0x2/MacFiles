@@ -55,3 +55,12 @@
 
 - Fixed: the scrim used a TapHandler, which also fired for clicks on the card above it. Scrim and card now use MouseAreas; `tst_ui` covers clicks on the card, in the field and outside.
 - Added: I-beam cursor over the name field and the search field.
+
+### Views (roadmap group 3) — 2026-12-01
+
+- Result: grid view (default) and list view with column titles, zoom levels and icon sizes of upstream, sorting by name, size, date and type, hidden files, Adwaita icons per file type, thumbnails for image files. Covered by `tst_folder` and `tst_views`.
+- Decision: full-color icons are drawn by AppKit, not Qt SVG, which paints a black box behind icons with masks.
+- Decision: icons per type come from a table in `core`; Qt's type database on macOS has no generic icon names.
+- Decision: a test instance takes `NAUTILUS_SETTINGS=<file>`; preferences are per user on macOS, and an instance with only its own `HOME` changed the real ones.
+- Checked in the running app: grid, list, the view options menu, hidden files, sort by size. Not checked there: the View menu of the menu bar and its shortcuts (menu commands sent through accessibility had no effect, for old items too); `tst_views` triggers those items instead. Dark theme not looked at for the new views.
+- Open: thumbnails for PDFs and videos; zoom by pinch or Cmd-scroll; `qml/FileView.qml` is 314 lines.

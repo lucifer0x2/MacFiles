@@ -1,6 +1,7 @@
 #include "AppController.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
+#include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "theme/ThemeManager.h"
@@ -11,13 +12,20 @@
 #include <QSettings>
 #include <QStyleHints>
 
+#include <memory>
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("nautilus-macos"));
     QGuiApplication::setApplicationName(QStringLiteral("Nautilus"));
 
-    QSettings settings;
+    // macOS keeps preferences per user, not under HOME. A test instance names
+    // a file of its own so it does not change the user's settings.
+    const QString settingsFile = qEnvironmentVariable("NAUTILUS_SETTINGS");
+    const std::unique_ptr<QSettings> ownSettings(settingsFile.isEmpty() ? new QSettings
+                                                                         : new QSettings(settingsFile, QSettings::IniFormat));
+    QSettings &settings = *ownSettings;
     theme::ThemeManager themes(QDir::homePath() + QStringLiteral("/.nautilus/themes"), &settings);
     const QStyleHints *hints = QGuiApplication::styleHints();
     themes.setSystemDark(hints->colorScheme() == Qt::ColorScheme::Dark);
@@ -29,9 +37,11 @@ int main(int argc, char *argv[])
     core::FileOperations operations;
     FileClipboard clipboard;
     AppController controller;
-    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller});
+    ViewSettings view(&settings);
+    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view});
 
     QQmlApplicationEngine engine;
+    installImageProviders(&engine);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Nautilus", "Main");

@@ -14,7 +14,7 @@ QtObject {
     readonly property var separator: ({ separator: true })
 
     function entry(text, icon, run, enabled) {
-        return { text: text, icon: icon + "-symbolic", run: run, enabled: enabled !== false, separator: false }
+        return { text: text, icon: icon ? icon + "-symbolic" : "", run: run, enabled: enabled !== false, separator: false }
     }
 
     function openForSelection(x, y) {
@@ -50,5 +50,24 @@ QtObject {
             entry(qsTr("Copy Location"), "go-jump", () => actions.copyLocation()),
             entry(qsTr("Show in Finder"), "system-file-manager", () => actions.showInFinder()),
         ], x, y)
+    }
+
+    // Sort order and hidden files, opened from the header bar. The entry in
+    // effect carries a check mark. Orders and their names are upstream's.
+    function openForView(x, y) {
+        const sorted = (key, descending) => ViewSettings.sortKey === key && ViewSettings.sortDescending === descending
+        const sort = (text, key, descending) => entry(text, sorted(key, descending) ? "object-select" : "",
+                                                      () => ViewSettings.setSort(key, descending))
+        popover.show([
+            sort(qsTr("A-Z"), 0, false),
+            sort(qsTr("Z-A"), 0, true),
+            sort(qsTr("Last Modified"), 2, true),
+            sort(qsTr("First Modified"), 2, false),
+            sort(qsTr("Size"), 1, true),
+            sort(qsTr("Type"), 3, false),
+            separator,
+            entry(qsTr("Show Hidden Files"), ViewSettings.showHidden ? "object-select" : "",
+                  () => ViewSettings.showHidden = !ViewSettings.showHidden),
+        ], x - 230, y)
     }
 }

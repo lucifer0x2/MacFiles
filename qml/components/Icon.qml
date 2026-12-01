@@ -4,7 +4,7 @@ import Nautilus
 
 // An upstream GNOME icon from assets/icons, by file name without ".svg".
 // Symbolic icons are tinted with `color`, as GTK does at runtime; full-color
-// icons (`symbolic: false`) are drawn as they are.
+// icons (`symbolic: false`) are drawn as they are, by the icon provider.
 Item {
     id: root
 
@@ -19,7 +19,7 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: root.name ? "qrc:/icons/" + root.name + ".svg" : ""
+        source: !root.name ? "" : root.symbolic ? "qrc:/icons/" + root.name + ".svg" : "image://icon/" + root.name
         sourceSize: Qt.size(root.size * Screen.devicePixelRatio, root.size * Screen.devicePixelRatio)
         visible: !root.symbolic
         smooth: true

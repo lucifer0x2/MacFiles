@@ -1,7 +1,10 @@
 #include "FolderModel.h"
 
+#include "FileIcons.h"
+
 #include <QDir>
 #include <QLocale>
+#include <QMimeDatabase>
 
 namespace core {
 
@@ -23,7 +26,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() >= m_entries.size())
         return {};
-    const QFileInfo &info = m_entries.at(index.row());
+    const FolderEntry &entry = m_entries.at(index.row());
+    const QFileInfo &info = entry.info;
     switch (role) {
     case NameRole:
         return info.fileName();
@@ -35,6 +39,12 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return info.absoluteFilePath();
     case ModifiedRole:
         return QLocale().toString(info.lastModified(), QLocale::ShortFormat);
+    case IconNameRole:
+        return entry.iconName;
+    case ThumbnailRole:
+        return entry.image ? QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/')
+                                 + info.absoluteFilePath()
+                           : QString();
     default:
         return {};
     }
@@ -43,7 +53,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> FolderModel::roleNames() const
 {
     return {{NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"},
-            {FilePathRole, "filePath"}};
+            {FilePathRole, "filePath"}, {IconNameRole, "iconName"}, {ThumbnailRole, "thumbnail"}};
 }
 
 bool FolderModel::canGoUp() const
@@ -115,26 +125,53 @@ void FolderModel::setFilter(const QString &filter)
     emit filterChanged();
 }
 
+void FolderModel::setSortKey(int key)
+{
+    if (key == sortKey() || key < 0 || key > static_cast<int>(SortKey::Type))
+        return;
+    m_sortKey = static_cast<SortKey>(key);
+    refresh();
+    emit sortChanged();
+}
+
+void FolderModel::setSortDescending(bool descending)
+{
+    if (descending == m_sortDescending)
+        return;
+    m_sortDescending = descending;
+    refresh();
+    emit sortChanged();
+}
+
+void FolderModel::setShowHidden(bool show)
+{
+    if (show == m_showHidden)
+        return;
+    m_showHidden = show;
+    refresh();
+    emit showHiddenChanged();
+}
+
 void FolderModel::open(int row)
 {
-    if (row >= 0 && row < m_entries.size() && m_entries.at(row).isDir())
-        setPath(m_entries.at(row).absoluteFilePath());
+    if (row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir())
+        setPath(m_entries.at(row).info.absoluteFilePath());
 }
 
 QString FolderModel::pathAt(int row) const
 {
-    return row >= 0 && row < m_entries.size() ? m_entries.at(row).absoluteFilePath() : QString();
+    return row >= 0 && row < m_entries.size() ? m_entries.at(row).info.absoluteFilePath() : QString();
 }
 
 bool FolderModel::isDirAt(int row) const
 {
-    return row >= 0 && row < m_entries.size() && m_entries.at(row).isDir();
+    return row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir();
 }
 
 int FolderModel::rowOf(const QString &path) const
 {
     for (int row = 0; row < m_entries.size(); ++row) {
-        if (m_entries.at(row).absoluteFilePath() == path)
+        if (m_entries.at(row).info.absoluteFilePath() == path)
             return row;
     }
     return -1;
@@ -159,8 +196,31 @@ void FolderModel::refresh()
     QDir dir(m_path);
     const QStringList nameFilters = m_filter.isEmpty() ? QStringList()
                                                        : QStringList{QLatin1Char('*') + m_filter + QLatin1Char('*')};
-    m_entries = dir.entryInfoList(nameFilters, QDir::AllEntries | QDir::NoDotAndDotDot,
-                                  QDir::DirsFirst | QDir::Name | QDir::IgnoreCase | QDir::LocaleAware);
+    QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot;
+    if (m_showHidden)
+        filters |= QDir::Hidden | QDir::System;
+    const QFileInfoList infos = dir.entryInfoList(nameFilters, filters, QDir::NoSort);
+
+    // The type comes from the name where it can: reading every file would be slow.
+    static const QMimeDatabase types;
+    m_entries.clear();
+    m_entries.reserve(infos.size());
+    for (const QFileInfo &info : infos) {
+        FolderEntry entry{info, {}, {}, false};
+        if (info.isDir()) {
+            entry.iconName = iconNameFor(info, {});
+        } else {
+            // Names without a known extension are settled by a look at the content.
+            QMimeType type = types.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
+            if (type.isDefault())
+                type = types.mimeTypeForFile(info);
+            entry.iconName = iconNameFor(info, type);
+            entry.typeName = type.comment();
+            entry.image = type.name().startsWith(QLatin1String("image/"));
+        }
+        m_entries.append(entry);
+    }
+    sortEntries(m_entries, m_sortKey, m_sortDescending);
     endResetModel();
 }
 

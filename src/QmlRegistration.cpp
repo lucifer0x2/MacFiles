@@ -2,6 +2,9 @@
 
 #include "AppController.h"
 #include "FileClipboard.h"
+#include "IconProvider.h"
+#include "ThumbnailProvider.h"
+#include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "theme/ThemeManager.h"
@@ -24,9 +27,29 @@ void registerQmlBackend(const QmlBackend &backend)
             folder->refreshNow();
     });
 
+    // The listing follows the view settings.
+    ViewSettings *view = backend.view;
+    const auto applySort = [view, folder] {
+        folder->setSortKey(view->sortKey());
+        folder->setSortDescending(view->sortDescending());
+    };
+    const auto applyHidden = [view, folder] { folder->setShowHidden(view->showHidden()); };
+    QObject::connect(view, &ViewSettings::sortChanged, folder, applySort);
+    QObject::connect(view, &ViewSettings::showHiddenChanged, folder, applyHidden);
+    applySort();
+    applyHidden();
+
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ThemeManager", backend.themes);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Folder", backend.folder);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "FileOps", backend.operations);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Clipboard", backend.clipboard);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "App", backend.controller);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ViewSettings", backend.view);
+}
+
+void installImageProviders(QQmlEngine *engine)
+{
+    // The engine owns both.
+    engine->addImageProvider(QStringLiteral("icon"), new IconProvider);
+    engine->addImageProvider(QStringLiteral("thumbnail"), new ThumbnailProvider);
 }

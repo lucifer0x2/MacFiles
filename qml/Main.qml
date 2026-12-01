@@ -74,13 +74,14 @@ Window {
             height: window.headerHeight
             searchActive: window.searchActive
             onSearchClosed: window.searchActive = false
+            onViewMenuRequested: (x, y) => fileMenus.openForView(x, y)
             onDragStarted: window.startSystemMove()
             onZoomRequested: App.zoom(window)
         }
 
-        FileList {
+        FileView {
             id: fileList
-            objectName: "fileList"
+            objectName: "fileView"
             enabled: !window.overlayUp
             actions: fileActions
             menus: fileMenus
