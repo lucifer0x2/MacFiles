@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "Adwaita Light",
+  "author": "GNOME (palette from libadwaita)",
+  "appearance": "light",
+  "colors": {
+    "window_bg": "#fafafb",
+    "window_fg": "rgba(0, 0, 6, 0.8)",
+    "view_bg": "#ffffff",
+    "view_fg": "rgba(0, 0, 6, 0.8)",
+    "headerbar_bg": "#ffffff",
+    "headerbar_fg": "rgba(0, 0, 6, 0.8)",
+    "sidebar_bg": "#ebebed",
+    "sidebar_fg": "rgba(0, 0, 6, 0.8)",
+    "popover_bg": "#ffffff",
+    "popover_fg": "rgba(0, 0, 6, 0.8)",
+    "card_bg": "#ffffff",
+    "dim_fg": "rgba(0, 0, 6, 0.55)",
+    "accent_bg": "#3584e4",
+    "accent_fg": "#ffffff",
+    "accent": "#0461be",
+    "destructive": "#c30000",
+    "border": "rgba(0, 0, 6, 0.12)",
+    "hover_bg": "rgba(0, 0, 6, 0.07)",
+    "active_bg": "rgba(0, 0, 6, 0.16)",
+    "selected_bg": "rgba(0, 0, 6, 0.10)"
+  },
+  "metrics": {
+    "radius_button": 9,
+    "radius_row": 6,
+    "radius_card": 12,
+    "duration_hover": 150,
+    "duration_theme": 250
+  }
+}

@@ -1,0 +1,8 @@
+build/
+build-*/
+.DS_Store
+CMakeUserPresets.json
+*.user
+.claude/
+CLAUDE.local.md
+.private-patterns

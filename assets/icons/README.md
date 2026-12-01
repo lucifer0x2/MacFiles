@@ -1,0 +1,13 @@
+# Icons
+
+Unmodified copies of upstream GNOME icons.
+
+| File | Source | Licence |
+| --- | --- | --- |
+| `nautilus-edit-find.svg` | GNOME Nautilus, `src/resources/icons/scalable/actions/edit-find.svg` (commit `df2a35d`, 2026-11-30) | CC0-1.0 (file metadata); Nautilus itself is GPL-3.0-or-later |
+| `*-symbolic.svg`, `folder.svg`, `text-x-generic.svg` | adwaita-icon-theme, `Adwaita/symbolic/` and `Adwaita/scalable/` (commit `2066120`, 2026-11-12) | LGPL-3.0 or CC BY-SA 3.0, see `COPYING.adwaita-icon-theme` |
+
+To add an icon, copy it from the same upstream trees without editing it, keep the upstream file
+name, add it to the `icons` resource in `CMakeLists.txt`, and update the commits above when you
+refresh the set. Symbolic icons are tinted at runtime by `qml/components/Icon.qml`; do not bake
+colors into them.

@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "Adwaita Dark",
+  "author": "GNOME (palette from libadwaita)",
+  "appearance": "dark",
+  "colors": {
+    "window_bg": "#222226",
+    "window_fg": "#ffffff",
+    "view_bg": "#1d1d20",
+    "view_fg": "#ffffff",
+    "headerbar_bg": "#2e2e32",
+    "headerbar_fg": "#ffffff",
+    "sidebar_bg": "#2e2e32",
+    "sidebar_fg": "#ffffff",
+    "popover_bg": "#36363a",
+    "popover_fg": "#ffffff",
+    "card_bg": "rgba(255, 255, 255, 0.08)",
+    "dim_fg": "rgba(255, 255, 255, 0.55)",
+    "accent_bg": "#3584e4",
+    "accent_fg": "#ffffff",
+    "accent": "#81d0ff",
+    "destructive": "#ff938c",
+    "border": "rgba(255, 255, 255, 0.12)",
+    "hover_bg": "rgba(255, 255, 255, 0.07)",
+    "active_bg": "rgba(255, 255, 255, 0.16)",
+    "selected_bg": "rgba(255, 255, 255, 0.10)"
+  },
+  "metrics": {
+    "radius_button": 9,
+    "radius_row": 6,
+    "radius_card": 12,
+    "duration_hover": 150,
+    "duration_theme": 250
+  }
+}

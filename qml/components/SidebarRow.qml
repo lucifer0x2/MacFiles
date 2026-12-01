@@ -1,0 +1,48 @@
+import QtQuick
+import Nautilus
+
+Rectangle {
+    id: root
+
+    property string icon
+    property string text
+    property bool selected: false
+    signal clicked()
+
+    implicitHeight: 34
+    radius: Theme.radiusRow
+    color: selected ? Theme.selectedBg : tap.pressed ? Theme.activeBg : hover.hovered ? Theme.hoverBg : "transparent"
+
+    Accessible.role: Accessible.ListItem
+    Accessible.name: text
+    Accessible.onPressAction: root.clicked()
+
+    Behavior on color { ColorAnimation { duration: Theme.durationHover } }
+
+    Icon {
+        id: glyph
+        anchors.left: parent.left
+        anchors.leftMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        name: root.icon
+        color: Theme.sidebarFg
+    }
+
+    Text {
+        anchors.left: glyph.right
+        anchors.leftMargin: 10
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.text
+        color: Theme.sidebarFg
+        font.pixelSize: Theme.fontSize
+        elide: Text.ElideRight
+    }
+
+    HoverHandler { id: hover }
+    TapHandler {
+        id: tap
+        onTapped: root.clicked()
+    }
+}
