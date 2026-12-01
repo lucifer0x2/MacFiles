@@ -118,6 +118,8 @@ Rectangle {
             onTextChanged: Folder.filter = text
             Keys.onEscapePressed: root.searchClosed()
 
+            HoverHandler { cursorShape: Qt.IBeamCursor }
+
             Text {
                 visible: !searchField.text
                 text: qsTr("Search current folder")

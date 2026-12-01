@@ -24,13 +24,21 @@ Item {
         opacity: root.open ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durationHover } }
 
-        TapHandler { onTapped: root.dismissed() }
-        WheelHandler {} // keep scrolling away from the view underneath
-        HoverHandler {}
+        // MouseAreas, not pointer handlers: a handler here would also fire for
+        // clicks on the card above it and close the dialog.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            // On press: a second click soon after another one counts as a
+            // double-click and would never be reported as "clicked".
+            onPressed: root.dismissed()
+            onWheel: wheel => wheel.accepted = true
+        }
     }
 
     Rectangle {
         id: card
+        objectName: "dialogCard"
         anchors.centerIn: parent
         width: Math.min(380, parent.width - 48)
         height: column.height + 48
@@ -44,7 +52,10 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.durationHover } }
         Behavior on scale { NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic } }
 
-        TapHandler {} // clicks on the card do not dismiss
+        MouseArea { // clicks on the card itself do nothing
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
 
         Column {
             id: column

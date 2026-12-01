@@ -50,3 +50,8 @@
 - Fixed: dropped folder paths ended in a slash, so the drop was not recognized as the app's own and every folder counted as a conflict with the destination. Paths are normalized in the UI layer and again in `core`.
 - Decision: the context menu is a themed `PopoverMenu`; native menus opened through Qt.labs.platform show no icons on macOS.
 - Result: in the running app, four drags in quick succession behaved (two refused, two moved, checked on disk) and a right-click right after a drag selected one row and opened the menu with icons.
+
+### Dialog closed on clicks inside — 2026-12-01
+
+- Fixed: the scrim used a TapHandler, which also fired for clicks on the card above it. Scrim and card now use MouseAreas; `tst_ui` covers clicks on the card, in the field and outside.
+- Added: I-beam cursor over the name field and the search field.

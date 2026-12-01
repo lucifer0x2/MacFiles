@@ -70,6 +70,8 @@ DialogCard {
             onTextEdited: error.text = FileOps.validateName(text)
             onAccepted: root.accept()
             Keys.onEscapePressed: root.dismissed()
+
+            HoverHandler { cursorShape: Qt.IBeamCursor }
         }
     }
 

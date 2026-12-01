@@ -214,6 +214,31 @@ private slots:
         QTRY_COMPARE(m_folder.path(), m_dir.filePath("home/sub"));
     }
 
+    void renameDialogStaysOpenWhenClickedInside()
+    {
+        QQuickItem *dialog = m_window->findChild<QQuickItem *>("nameDialog");
+        QVERIFY(dialog);
+        QQuickItem *card = dialog->findChild<QQuickItem *>("dialogCard");
+        QVERIFY(card);
+
+        click(rowPoint(1));
+        QVERIFY(QMetaObject::invokeMethod(m_actions, "rename"));
+        QCOMPARE(dialog->property("open").toBool(), true);
+
+        // On the card, next to the title: not a control.
+        QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier, card->mapToScene(QPointF(12, 12)).toPoint());
+        QCOMPARE(dialog->property("open").toBool(), true);
+        // In the text field.
+        QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier,
+                          card->mapToScene(QPointF(card->width() / 2, 78)).toPoint());
+        QCOMPARE(dialog->property("open").toBool(), true);
+        // On the dimmed area outside the card.
+        QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier, QPoint(m_window->width() - 20, m_window->height() - 20));
+        QCOMPARE(dialog->property("open").toBool(), false);
+        QCOMPARE(selection(), QList<int>{1}); // the click did not reach the view
+        QTRY_VERIFY(m_list->isEnabled());
+    }
+
     // The list must not wait for the file-system watcher after an operation.
     void listUpdatesAsSoonAsAnOperationEnds()
     {

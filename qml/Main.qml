@@ -118,6 +118,7 @@ Window {
 
     NameDialog {
         id: nameDialog
+        objectName: "nameDialog"
         parent: content
         onAccepted: newPath => fileActions.pendingSelection = [newPath]
         // Hand the keyboard back, or the hidden text field keeps it.
