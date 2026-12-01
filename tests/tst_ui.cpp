@@ -224,6 +224,8 @@ private slots:
         click(rowPoint(1));
         QVERIFY(QMetaObject::invokeMethod(m_actions, "rename"));
         QCOMPARE(dialog->property("open").toBool(), true);
+        QVERIFY(dialog->isVisible()); // at once, so the field can take the keyboard
+        QTRY_COMPARE(card->opacity(), 1.0);
 
         // On the card, next to the title: not a control.
         QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier, card->mapToScene(QPointF(12, 12)).toPoint());

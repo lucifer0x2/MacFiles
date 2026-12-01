@@ -12,7 +12,7 @@ Item {
     signal dismissed() // Escape or a click outside
 
     anchors.fill: parent
-    visible: scrim.opacity > 0
+    visible: open || scrim.opacity > 0
     focus: open
 
     Keys.onEscapePressed: root.dismissed()
