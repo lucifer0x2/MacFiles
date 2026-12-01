@@ -20,3 +20,9 @@
 - Decision: the QML module moved into the static library `nautilus_ui` so `tst_ui` can load the real UI offscreen. Synthetic pointer input against the on-screen app was unreliable.
 - Result: `tst_ui` covers click/Cmd/Shift selection, rubber band, arrow keys, selection after navigation and refresh, and a drop from another app.
 - Open: starting a real drag (`Drag.Automatic`) and the context-menu icons were not seen in the running app.
+
+### Drag image and refresh delay — 2026-12-01
+
+- Fixed: the list waited for the file-system watcher after an operation; it now refreshes when the operation ends.
+- Fixed: the drag image was drawn at device-pixel size with its corner on the pointer. Drags start in C++ with the right pixel ratio and the grab point as hot spot.
+- Open: the drag image and its slide-back were not seen in the running app by an agent; the user reported the problem and has to confirm the fix.

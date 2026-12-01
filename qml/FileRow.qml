@@ -17,7 +17,7 @@ Rectangle {
     property bool selected: false
     signal pressed(int index, int button, int modifiers)
     signal activated(int index)
-    signal dragRequested(int index, Item item)
+    signal dragRequested(int index, Item item, point grabPoint)
     signal dropReceived(string directory, var drop)
 
     readonly property color foreground: selected ? Theme.accentFg : Theme.viewFg
@@ -26,7 +26,8 @@ Rectangle {
     height: 40
     radius: Theme.radiusRow
     color: selected ? Theme.accentBg : "transparent"
-    opacity: Clipboard.cutPaths.includes(filePath) ? 0.5 : 1
+    // Dimmed while cut, and while it is being dragged.
+    opacity: Clipboard.cutPaths.includes(filePath) || (selected && App.dragging) ? 0.5 : 1
     // A folder under a drag shows where the items would land.
     border.width: dropArea.containsDrag ? 2 : 0
     border.color: Theme.accentBg
@@ -101,6 +102,7 @@ Rectangle {
     DragHandler {
         target: null
         acceptedButtons: Qt.LeftButton
-        onActiveChanged: if (active) row.dragRequested(row.index, row)
+        // Where the row was grabbed, so the drag image stays put under the pointer.
+        onActiveChanged: if (active) row.dragRequested(row.index, row, centroid.pressPosition)
     }
 }

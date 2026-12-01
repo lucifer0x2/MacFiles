@@ -1,10 +1,14 @@
 #pragma once
 
 #include <QObject>
+#include <QPointF>
+#include <QSharedPointer>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 
+class QQuickItem;
+class QQuickItemGrabResult;
 class QWindow;
 
 // The few app-level actions QML needs that are neither a model nor a theme.
@@ -12,6 +16,7 @@ class AppController : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QVariantList places READ places CONSTANT)
+    Q_PROPERTY(bool dragging READ isDragging NOTIFY draggingChanged)
 
 public:
     using QObject::QObject;
@@ -25,7 +30,20 @@ public:
     Q_INVOKABLE void revealInFinder(const QStringList &paths);
     Q_INVOKABLE void copyText(const QString &text); // to the system clipboard
 
-    // Conversions for drag and drop, which speaks URLs.
+    // Starts a system drag of `paths`. The drag image is a picture of `item`,
+    // held at `grabPoint` (item coordinates): it stays under the pointer where
+    // the user grabbed it, and slides back onto the item if the drop is refused.
+    Q_INVOKABLE void startFileDrag(QQuickItem *item, const QStringList &paths, const QPointF &grabPoint);
+    bool isDragging() const { return m_dragging; }
+
+    // Mime type that marks a drag started by this app.
+    Q_INVOKABLE QString internalDragFormat() const;
     Q_INVOKABLE QStringList localPaths(const QList<QUrl> &urls) const;
-    Q_INVOKABLE QStringList fileUrls(const QStringList &paths) const;
+
+signals:
+    void draggingChanged();
+
+private:
+    bool m_dragging = false;
+    QSharedPointer<QQuickItemGrabResult> m_dragGrab; // alive only until the drag starts
 };

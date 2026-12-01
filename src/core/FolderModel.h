@@ -44,6 +44,10 @@ public:
     Q_INVOKABLE bool isDirAt(int row) const;
     Q_INVOKABLE int rowOf(const QString &path) const;
     Q_INVOKABLE void goUp();
+
+    // Re-reads the folder now instead of waiting for the file-system watcher,
+    // whose notifications can lag by up to a second.
+    void refreshNow();
     Q_INVOKABLE void goBack();
     Q_INVOKABLE void goForward();
 

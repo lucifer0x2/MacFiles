@@ -57,22 +57,18 @@ Rectangle {
     }
 
     // Dragging a row drags the whole selection; an unselected row becomes it.
-    function startDrag(row, item) {
+    function startDrag(row, item, grabPoint) {
         if (!actions.isSelected(row)) {
             actions.selectOnly(row)
             anchorRow = row
         }
-        dragProxy.paths = actions.selectedPaths
-        item.grabToImage(result => {
-            dragProxy.Drag.imageSource = result.url
-            dragProxy.Drag.active = true
-        })
+        App.startFileDrag(item, actions.selectedPaths, grabPoint)
     }
 
     // Items dragged inside the app move, or copy with Option held. Items
     // coming from another app are always copied, never moved out from under it.
     function handleDrop(drop, directory) {
-        const internal = drop.source === dragProxy
+        const internal = drop.formats.includes(App.internalDragFormat())
         const paths = App.localPaths(drop.urls)
         const copy = !internal || drop.proposedAction === Qt.CopyAction
         if (paths.length === 0 || paths.includes(directory) || (internal && !copy && directory === Folder.path)) {
@@ -91,15 +87,6 @@ Rectangle {
     FileMenus {
         id: menus
         actions: root.actions
-    }
-
-    Item {
-        id: dragProxy
-        property var paths: []
-        Drag.dragType: Drag.Automatic
-        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
-        Drag.mimeData: ({ "text/uri-list": App.fileUrls(paths).join("\r\n") })
-        Drag.onDragFinished: Drag.active = false
     }
 
     // Drops on empty space land in the current folder.
@@ -180,7 +167,7 @@ Rectangle {
                 root.actions.selectOnly(row)
                 root.actions.openSelection()
             }
-            onDragRequested: (row, item) => root.startDrag(row, item)
+            onDragRequested: (row, item, grabPoint) => root.startDrag(row, item, grabPoint)
             onDropReceived: (directory, drop) => root.handleDrop(drop, directory)
         }
 
@@ -215,8 +202,15 @@ Rectangle {
         font.pixelSize: Theme.fontSize + 4
     }
 
+    // A refresh rebuilds the list; keep the scroll position across it.
+    property real savedContentY: 0
     Connections {
         target: Folder
+        function onModelAboutToBeReset() { root.savedContentY = list.contentY }
+        function onModelReset() {
+            list.forceLayout()
+            list.contentY = Math.max(0, Math.min(root.savedContentY, list.contentHeight - list.height))
+        }
         function onPathChanged() {
             root.anchorRow = -1
             root.cursorRow = -1

@@ -147,6 +147,12 @@ void FolderModel::goUp()
         setPath(dir.absolutePath());
 }
 
+void FolderModel::refreshNow()
+{
+    m_refreshTimer.stop();
+    refresh();
+}
+
 void FolderModel::refresh()
 {
     beginResetModel();

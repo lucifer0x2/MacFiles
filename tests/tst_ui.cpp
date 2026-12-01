@@ -159,7 +159,7 @@ private slots:
         file.close();
 
         const QJSValue drop = m_engine->evaluate(QStringLiteral(
-            "({ source: null, proposedAction: 2, accepted: true, action: 0,"
+            "({ source: null, formats: ['text/uri-list'], proposedAction: 2, accepted: true, action: 0,"
             "   urls: ['%1'], accept: function(action) { this.action = action } })")
                 .arg(QUrl::fromLocalFile(file.fileName()).toString()));
         QVERIFY(!drop.isError());
@@ -169,6 +169,15 @@ private slots:
         QVERIFY(QFile::exists(file.fileName())); // copied, not moved
         QCOMPARE(drop.property("action").toInt(), int(Qt::CopyAction));
         QTRY_VERIFY(!m_operations.isBusy());
+    }
+
+    // The list must not wait for the file-system watcher after an operation.
+    void listUpdatesAsSoonAsAnOperationEnds()
+    {
+        QVERIFY(m_operations.createFolder(m_dir.filePath("home"), "fresh").isEmpty());
+        QCOMPARE(m_folder.rowCount(), 6);
+        QVERIFY(QDir(m_dir.filePath("home")).rmdir("fresh"));
+        m_folder.refreshNow();
     }
 
     void selectionFollowsFilesAcrossARefresh()
