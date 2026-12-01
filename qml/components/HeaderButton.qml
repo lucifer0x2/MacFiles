@@ -15,15 +15,16 @@ Rectangle {
     implicitHeight: 34
     radius: Theme.radiusButton
     opacity: enabled ? 1 : 0.4
-    color: tap.pressed || checked ? Theme.activeBg : hover.hovered ? Theme.hoverBg : "transparent"
-    scale: tap.pressed ? 0.96 : 1
+    color: checked ? Theme.activeBg : "transparent"
 
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: root.clicked()
 
-    Behavior on color { ColorAnimation { duration: Theme.durationHover } }
-    Behavior on scale { NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic } }
+    StateLayer {
+        hovered: hover.hovered
+        pressed: tap.pressed
+    }
 
     Icon {
         anchors.centerIn: parent

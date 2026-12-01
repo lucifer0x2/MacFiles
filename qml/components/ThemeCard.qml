@@ -30,7 +30,6 @@ Item {
         border.color: root.selected ? Theme.accentBg : Theme.border
         scale: tap.pressed ? 0.97 : hover.hovered ? 1.02 : 1
 
-        Behavior on border.color { ColorAnimation { duration: Theme.durationHover } }
         Behavior on scale { NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic } }
 
         Rectangle {

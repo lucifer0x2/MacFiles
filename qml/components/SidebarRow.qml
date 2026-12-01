@@ -11,13 +11,16 @@ Rectangle {
 
     implicitHeight: 34
     radius: Theme.radiusRow
-    color: selected ? Theme.selectedBg : tap.pressed ? Theme.activeBg : hover.hovered ? Theme.hoverBg : "transparent"
+    color: selected ? Theme.selectedBg : "transparent"
 
     Accessible.role: Accessible.ListItem
     Accessible.name: text
     Accessible.onPressAction: root.clicked()
 
-    Behavior on color { ColorAnimation { duration: Theme.durationHover } }
+    StateLayer {
+        hovered: hover.hovered && !root.selected
+        pressed: tap.pressed
+    }
 
     Icon {
         id: glyph

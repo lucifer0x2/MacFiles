@@ -23,7 +23,7 @@ Rectangle {
 
     height: 40
     radius: Theme.radiusRow
-    color: selected ? Theme.accentBg : hover.hovered ? Theme.hoverBg : "transparent"
+    color: selected ? Theme.accentBg : "transparent"
     opacity: Clipboard.cutPaths.includes(filePath) ? 0.5 : 1
 
     Accessible.role: Accessible.ListItem
@@ -31,7 +31,7 @@ Rectangle {
     Accessible.selected: selected
     Accessible.onPressAction: row.pressed(row.index, Qt.LeftButton, Qt.NoModifier)
 
-    Behavior on color { ColorAnimation { duration: Theme.durationHover } }
+    StateLayer { hovered: hover.hovered && !row.selected }
 
     Icon {
         id: glyph

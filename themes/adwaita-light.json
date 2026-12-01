@@ -30,7 +30,7 @@
     "radius_button": 9,
     "radius_row": 6,
     "radius_card": 12,
-    "duration_hover": 150,
+    "duration_hover": 100,
     "duration_theme": 250
   }
 }

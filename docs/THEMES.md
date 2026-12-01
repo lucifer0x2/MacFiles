@@ -76,7 +76,7 @@ Names follow libadwaita where it has an equivalent.
 | `radius_button` | 0–24 | Corner radius of buttons and the path bar, in points. |
 | `radius_row` | 0–24 | Corner radius of list and sidebar rows. |
 | `radius_card` | 0–32 | Corner radius of cards. |
-| `duration_hover` | 0–2000 | Hover and press animations, in milliseconds. |
+| `duration_hover` | 0–2000 | Fade-out of hover and press feedback, and dialog and toast transitions, in milliseconds. Hover, press and selection always appear at once. |
 | `duration_theme` | 0–2000 | Cross-fade when the theme changes, in milliseconds. `0` switches instantly. |
 
 ## Loading rules

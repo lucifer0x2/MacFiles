@@ -64,7 +64,8 @@ qt_add_qml_module(Nautilus
         qml/components/ThemeCard.qml
         qml/components/TextButton.qml
         qml/components/DialogCard.qml
-        qml/components/Toast.qml)
+        qml/components/Toast.qml
+        qml/components/StateLayer.qml)
 qt_add_resources(Nautilus "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/nautilus-edit-find.svg
     assets/icons/go-previous-symbolic.svg

@@ -17,13 +17,16 @@ Rectangle {
     implicitHeight: 34
     radius: Theme.radiusButton
     color: base
-    opacity: !enabled ? 0.5 : tap.pressed ? 0.7 : hover.hovered ? 0.85 : 1
+    opacity: enabled ? 1 : 0.5
 
     Accessible.role: Accessible.Button
     Accessible.name: text
     Accessible.onPressAction: root.clicked()
 
-    Behavior on opacity { NumberAnimation { duration: Theme.durationHover } }
+    StateLayer {
+        hovered: hover.hovered
+        pressed: tap.pressed
+    }
 
     Text {
         id: label
