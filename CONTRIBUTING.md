@@ -68,8 +68,8 @@ Dependencies point downward only. Keep modules focused, with small, explicit pub
 ## Checks
 
 - Verify the area you changed, and report a check as passed only after running it.
-- C++ logic needs a Qt Test case in `tests/`. Tests never touch the real `~/.nautilus`; they use
-  a temporary directory.
+- C++ logic needs a Qt Test case in `tests/`. Tests never touch the real `~/.nautilus` or the
+  real Trash; they use a temporary directory and a fake Trash.
 - Check UI changes in the running app with a light and a dark theme, and switch between them
   once to see the transition.
 - Run `scripts/check-public-content.sh` before you finish. The pre-commit hook runs it on staged

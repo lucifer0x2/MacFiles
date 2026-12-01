@@ -42,6 +42,7 @@ QtObject {
     property color hoverBg: colors.hover_bg
     property color activeBg: colors.active_bg
     property color selectedBg: colors.selected_bg
+    property color shade: colors.shade
 
     Behavior on windowBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on windowFg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
@@ -62,5 +63,6 @@ QtObject {
     Behavior on border { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on hoverBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on activeBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
+    Behavior on shade { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on selectedBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
 }

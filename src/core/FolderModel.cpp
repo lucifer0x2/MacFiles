@@ -7,6 +7,10 @@ namespace core {
 
 FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
 {
+    m_refreshTimer.setSingleShot(true);
+    m_refreshTimer.setInterval(100);
+    connect(&m_refreshTimer, &QTimer::timeout, this, &FolderModel::refresh);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_refreshTimer, qOverload<>(&QTimer::start));
     setPath(QDir::homePath());
 }
 
@@ -27,6 +31,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return info.isDir();
     case SizeRole:
         return info.isDir() ? QString() : QLocale().formattedDataSize(info.size());
+    case FilePathRole:
+        return info.absoluteFilePath();
     case ModifiedRole:
         return QLocale().toString(info.lastModified(), QLocale::ShortFormat);
     default:
@@ -36,7 +42,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> FolderModel::roleNames() const
 {
-    return {{NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"}};
+    return {{NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"},
+            {FilePathRole, "filePath"}};
 }
 
 bool FolderModel::canGoUp() const
@@ -87,7 +94,10 @@ bool FolderModel::show(const QString &path)
     const QString clean = QDir(path).absolutePath();
     if (clean == m_path || !QDir(clean).exists())
         return false;
+    if (!m_path.isEmpty())
+        m_watcher.removePath(m_path);
     m_path = clean;
+    m_watcher.addPath(m_path);
     if (!m_filter.isEmpty()) {
         m_filter.clear();
         emit filterChanged();
@@ -109,6 +119,25 @@ void FolderModel::open(int row)
 {
     if (row >= 0 && row < m_entries.size() && m_entries.at(row).isDir())
         setPath(m_entries.at(row).absoluteFilePath());
+}
+
+QString FolderModel::pathAt(int row) const
+{
+    return row >= 0 && row < m_entries.size() ? m_entries.at(row).absoluteFilePath() : QString();
+}
+
+bool FolderModel::isDirAt(int row) const
+{
+    return row >= 0 && row < m_entries.size() && m_entries.at(row).isDir();
+}
+
+int FolderModel::rowOf(const QString &path) const
+{
+    for (int row = 0; row < m_entries.size(); ++row) {
+        if (m_entries.at(row).absoluteFilePath() == path)
+            return row;
+    }
+    return -1;
 }
 
 void FolderModel::goUp()

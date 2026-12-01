@@ -27,6 +27,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Layers: `src/core` (no UI, no platform headers), `src/theme` (theme files to colors), `src/platform/macos` (Objective-C++, the only place that includes AppKit), `qml` (UI only; talks to C++ through models and controller objects). Dependencies point downward only.
 - Every color, radius and duration in QML comes from the `Theme` singleton. No literal colors in components; a new visual need means a new token in `src/theme/ThemeTokens.cpp`, both built-in themes and `docs/THEMES.md`.
 - Icons are unmodified upstream GNOME files (`assets/icons`); do not redraw or edit them. Take a missing icon from adwaita-icon-theme or Nautilus and record it in `assets/icons/README.md`.
+- File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`).
 - Theme file format changes are compatibility changes: bump `formatVersion`, keep reading the old version, update `docs/THEMES.md` and the tests.
 - macOS conventions win in three places: native window buttons on the left, the system menu bar, and keyboard shortcuts/scrolling. Everything else follows Nautilus.
 
@@ -53,8 +54,8 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 ## Current status — 2026-12-01
 
 - Project started: C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS. The product name is provisional ("Nautilus" is upstream's name).
-- Done: app shell (sidebar, header bar with native window buttons and Search, folder list with back/forward), theme system (built-in Adwaita Light/Dark, user themes from `~/.nautilus/themes`, animated switching, Settings window), upstream icons in `assets/icons`.
-- Not started: file operations, grid view, thumbnails, real search (Search only filters the current folder by name), volumes, tabs, Adwaita font.
+- Done: app shell (sidebar, header bar with native window buttons and Search, folder list with back/forward), theme system (built-in Adwaita Light/Dark, user themes from `~/.nautilus/themes`, Settings window), upstream icons, file operations with undo/redo (copy, cut, paste, rename, trash, new folder, conflict dialog), multiple selection and context menus.
+- Next, in order: `docs/ROADMAP.md`. Open in groups 1–2: drag and drop, rubber-band selection, per-file copy progress.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 
 ## References
@@ -64,6 +65,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 | `README.md` | Building and running the app. |
 | `CONTRIBUTING.md` | Preparing a change for review: build, checks, style, commit rules. |
 | `docs/ARCHITECTURE.md` | Before any implementation: layers, modules and their boundaries. |
+| `docs/ROADMAP.md` | Before defining new work: feature groups, their order and status. |
 | `docs/THEMES.md` | Touching tokens, the theme file format, loading or override order. |
 | `assets/icons/README.md` | Adding or refreshing icons: upstream sources and licences. |
 | `docs/agents/LOG.md` | At session start (open entries) and at every log write. |

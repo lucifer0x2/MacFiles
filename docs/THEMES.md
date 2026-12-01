@@ -66,6 +66,7 @@ Names follow libadwaita where it has an equivalent.
 | `accent` | Accent used as a foreground color on normal backgrounds. |
 | `destructive` | Errors and destructive actions. |
 | `border` | Separators and outlines. |
+| `shade` | Dimming behind dialogs. Use a translucent color. |
 | `hover_bg`, `active_bg`, `selected_bg` | Overlays for hovered, pressed and selected controls. Use translucent colors. |
 
 ### Metric tokens

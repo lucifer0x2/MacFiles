@@ -1,4 +1,6 @@
 #include "AppController.h"
+#include "FileClipboard.h"
+#include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "theme/ThemeManager.h"
 
@@ -23,10 +25,14 @@ int main(int argc, char *argv[])
     });
 
     core::FolderModel folder;
+    core::FileOperations operations;
+    FileClipboard clipboard;
     AppController controller;
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ThemeManager", &themes);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Folder", &folder);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "App", &controller);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "FileOps", &operations);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Clipboard", &clipboard);
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

@@ -15,6 +15,7 @@ const QStringList &colorTokens()
         QStringLiteral("accent"),       QStringLiteral("destructive"),
         QStringLiteral("border"),       QStringLiteral("hover_bg"),
         QStringLiteral("active_bg"),    QStringLiteral("selected_bg"),
+        QStringLiteral("shade"),
     };
     return tokens;
 }

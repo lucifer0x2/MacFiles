@@ -40,7 +40,7 @@ Rectangle {
 
     ListView {
         anchors.top: header.bottom
-        anchors.bottom: parent.bottom
+        anchors.bottom: progress.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 6
@@ -56,6 +56,41 @@ Rectangle {
             text: modelData.name
             selected: Folder.path === modelData.path
             onClicked: Folder.path = modelData.path
+        }
+    }
+
+    // Running file operation.
+    Item {
+        id: progress
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: FileOps.busy ? 52 : 0
+        clip: true
+        Behavior on height { NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic } }
+
+        Text {
+            x: 16
+            y: 10
+            width: parent.width - 32
+            text: FileOps.status
+            color: Theme.sidebarFg
+            font.pixelSize: Theme.fontSize - 1
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            x: 16
+            y: 32
+            width: parent.width - 32
+            height: 6
+            radius: 3
+            color: Theme.hoverBg
+            Rectangle {
+                width: parent.width * FileOps.progress
+                height: parent.height
+                radius: 3
+                color: Theme.accentBg
+                Behavior on width { NumberAnimation { duration: 100 } }
+            }
         }
     }
 

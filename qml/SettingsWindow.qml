@@ -13,33 +13,6 @@ Window {
     title: qsTr("Settings")
     color: Theme.windowBg
 
-    component TextButton: Rectangle {
-        id: button
-        property string text
-        signal clicked()
-        implicitWidth: label.implicitWidth + 28
-        implicitHeight: 34
-        radius: Theme.radiusButton
-        color: buttonTap.pressed ? Theme.activeBg : buttonHover.hovered ? Theme.selectedBg : Theme.hoverBg
-        Accessible.role: Accessible.Button
-        Accessible.name: text
-        Accessible.onPressAction: button.clicked()
-        Behavior on color { ColorAnimation { duration: Theme.durationHover } }
-        Text {
-            id: label
-            anchors.centerIn: parent
-            text: button.text
-            color: Theme.windowFg
-            font.pixelSize: Theme.fontSize
-            font.bold: true
-        }
-        HoverHandler { id: buttonHover }
-        TapHandler {
-            id: buttonTap
-            onTapped: button.clicked()
-        }
-    }
-
     Flickable {
         anchors.fill: parent
         contentHeight: column.height + 48

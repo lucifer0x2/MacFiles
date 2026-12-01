@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml.Models
 import Nautilus
 import Nautilus.Native
 
@@ -23,7 +24,27 @@ Window {
 
     Component.onCompleted: nativeHeaderHeight = App.setupMainWindow(window)
 
+    ItemSelectionModel {
+        id: selectionModel
+        model: Folder
+    }
+
+    FileActions {
+        id: fileActions
+        selection: selectionModel
+        onRenameRequested: path => nameDialog.openForRename(path)
+        onNewFolderRequested: nameDialog.openForNewFolder()
+        onConflictsFound: (names, sources, isMove) => {
+            conflictDialog.names = names
+            conflictDialog.sources = sources
+            conflictDialog.isMove = isMove
+            conflictDialog.open = true
+        }
+    }
+
     AppMenuBar {
+        actions: fileActions
+        blocked: nameDialog.open || conflictDialog.open || window.activeFocusItem instanceof TextInput
         onSettingsRequested: { settings.show(); settings.raise(); settings.requestActivate() }
         onSearchRequested: window.searchActive = !window.searchActive
     }
@@ -55,11 +76,42 @@ Window {
         }
 
         FileList {
+            id: fileList
+            actions: fileActions
             anchors.left: sidebar.right
             anchors.right: parent.right
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
         }
+    }
+
+    Toast {
+        id: toast
+        parent: fileList
+        onActionTriggered: FileOps.undo()
+    }
+
+    Connections {
+        target: FileOps
+        function onFinished(message, undoable) { toast.show(message, undoable ? qsTr("Undo") : "") }
+        function onFailed(message) { toast.show(message, "") }
+    }
+
+    NameDialog {
+        id: nameDialog
+        parent: content
+        onAccepted: newPath => fileActions.pendingSelection = [newPath]
+        // Hand the keyboard back, or the hidden text field keeps it.
+        onOpenChanged: if (!open) fileList.takeFocus()
+    }
+
+    ConflictDialog {
+        id: conflictDialog
+        parent: content
+        property var sources: []
+        property bool isMove: false
+        onResolved: policy => fileActions.transfer(sources, isMove, policy)
+        onOpenChanged: if (!open) fileList.takeFocus()
     }
 
     SettingsWindow {

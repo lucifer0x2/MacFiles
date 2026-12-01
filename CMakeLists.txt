@@ -5,15 +5,17 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick Svg Test)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Core Concurrent Gui Qml Quick Svg Test)
 qt_standard_project_setup(REQUIRES 6.9)
 
 # --- core: no UI, no platform headers ---------------------------------------
 add_library(nautilus_core STATIC
+    src/core/FileOperations.cpp src/core/FileOperations.h
+    src/core/FileSystem.cpp src/core/FileSystem.h
     src/core/FolderModel.cpp src/core/FolderModel.h
     src/core/Places.cpp src/core/Places.h)
 target_include_directories(nautilus_core PUBLIC src)
-target_link_libraries(nautilus_core PUBLIC Qt6::Core)
+target_link_libraries(nautilus_core PUBLIC Qt6::Core Qt6::Concurrent)
 
 # --- theme: theme files to tokens --------------------------------------------
 add_library(nautilus_theme STATIC
@@ -38,7 +40,8 @@ set_source_files_properties(src/platform/macos/WindowChrome.mm PROPERTIES COMPIL
 # --- app ------------------------------------------------------------------------
 qt_add_executable(Nautilus MACOSX_BUNDLE
     src/main.cpp
-    src/AppController.cpp src/AppController.h)
+    src/AppController.cpp src/AppController.h
+    src/FileClipboard.cpp src/FileClipboard.h)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(Nautilus
     URI Nautilus
@@ -50,11 +53,18 @@ qt_add_qml_module(Nautilus
         qml/Sidebar.qml
         qml/ContentHeader.qml
         qml/FileList.qml
+        qml/FileRow.qml
+        qml/FileActions.qml
+        qml/NameDialog.qml
+        qml/ConflictDialog.qml
         qml/SettingsWindow.qml
         qml/components/Icon.qml
         qml/components/HeaderButton.qml
         qml/components/SidebarRow.qml
-        qml/components/ThemeCard.qml)
+        qml/components/ThemeCard.qml
+        qml/components/TextButton.qml
+        qml/components/DialogCard.qml
+        qml/components/Toast.qml)
 qt_add_resources(Nautilus "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/nautilus-edit-find.svg
     assets/icons/go-previous-symbolic.svg
@@ -78,3 +88,7 @@ enable_testing()
 qt_add_executable(tst_theme tests/tst_theme.cpp)
 target_link_libraries(tst_theme PRIVATE nautilus_theme Qt6::Test)
 add_test(NAME tst_theme COMMAND tst_theme)
+
+qt_add_executable(tst_fileops tests/tst_fileops.cpp)
+target_link_libraries(tst_fileops PRIVATE nautilus_core Qt6::Test)
+add_test(NAME tst_fileops COMMAND tst_fileops)

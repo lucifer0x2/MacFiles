@@ -1,0 +1,25 @@
+# Roadmap
+
+Feature groups in the order they are built. Upstream Nautilus is the reference for each item.
+Update the status column when a group changes state; details of finished work belong in git
+history and the docs, not here.
+
+| # | Group | Items | Status |
+| --- | --- | --- | --- |
+| 1 | File operations | Open with the default app, copy/cut/paste, rename, move to Trash, new folder, undo/redo, conflict dialog, progress | Done, except progress within a single large item |
+| 2 | Selection and interaction | Multiple selection (Shift/Cmd, rubber band), context menus, drag and drop, keyboard navigation | Partly done: drag and drop and rubber band missing |
+| 3 | Views | Grid view, thumbnails, zoom, column sorting, hidden files, icons per file type | Not started |
+| 4 | Navigation | Clickable path bar and typed locations, tabs, multiple windows, Recent, Starred, Trash, volumes and network, bookmarks | Not started |
+| 5 | Search | Port of the upstream search engine (query, hit ranking, `simple` and `model` providers): recursive search, filters by date and type. No Spotlight. | Not started |
+| 6 | Other | Properties window, Open With, compress/extract, batch rename, Quick Look | Not started |
+| 7 | macOS adaptation | Bundles (`.app` and other packages) show their own icon, open on double-click, and offer "Show Package Contents" in the context menu; further Finder conventions found along the way | Not started |
+| 8 | Polish | Adwaita Sans font, translations, app icon, signed `.app` packaging | Not started |
+
+## Notes per group
+
+- **1–2** are built together: operations need selection and a context menu to be usable.
+- **5** is a derivative of upstream GPL code (`src/nautilus-search-engine*.c`, `nautilus-query.c`,
+  `nautilus-search-hit.c`). Content search upstream depends on LocalSearch, which does not exist
+  on macOS; a content provider is out of scope until someone designs an index.
+- **7** covers behavior that differs from Linux because of the platform, not styling. Until it
+  is done a bundle behaves like a plain folder.

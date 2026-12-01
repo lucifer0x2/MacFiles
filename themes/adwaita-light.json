@@ -23,7 +23,8 @@
     "border": "rgba(0, 0, 6, 0.12)",
     "hover_bg": "rgba(0, 0, 6, 0.07)",
     "active_bg": "rgba(0, 0, 6, 0.16)",
-    "selected_bg": "rgba(0, 0, 6, 0.10)"
+    "selected_bg": "rgba(0, 0, 6, 0.10)",
+    "shade": "rgba(0, 0, 6, 0.25)"
   },
   "metrics": {
     "radius_button": 9,

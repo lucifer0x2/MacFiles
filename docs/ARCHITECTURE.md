@@ -7,14 +7,15 @@ behavior and look; nothing links against GTK, GLib or GVfs.
 
 | Layer | Path | May depend on | Responsibility |
 | --- | --- | --- | --- |
-| Core | `src/core` | Qt Core | Folder listing, navigation history, places. No UI, no platform headers. |
+| Core | `src/core` | Qt Core, Qt Concurrent | Folder listing, navigation history, places, file operations. No UI, no platform headers. |
 | Theme | `src/theme` | Qt Gui | Theme files to tokens; registry, user overrides, selection. |
 | Platform | `src/platform/macos` | Qt Gui, AppKit | Objective-C++. The only code that includes AppKit. |
 | App | `src/main.cpp`, `src/AppController.*` | all of the above | Wires objects together and exposes them to QML. |
 | UI | `qml` | the `Nautilus.Native` singletons | Views and components. No business logic. |
 
-Dependencies point downward only. QML reaches C++ through three singletons registered in
-`main.cpp` under `Nautilus.Native`: `ThemeManager`, `Folder` (a `core::FolderModel`) and `App`.
+Dependencies point downward only. QML reaches C++ through singletons registered in `main.cpp`
+under `Nautilus.Native`: `ThemeManager`, `Folder` (a `core::FolderModel`), `FileOps`
+(`core::FileOperations`), `Clipboard` (`FileClipboard`) and `App`.
 
 ## Window chrome
 
@@ -27,6 +28,21 @@ vertical center. The header bars start a system move on drag and zoom on double-
 The sidebar header carries the window buttons on the left and Search on the right, with no
 title. The hamburger menu of the GNOME header bar is replaced by the system menu bar
 (`qml/AppMenuBar.qml`).
+
+## File operations
+
+`core::FileOperations` turns every request (copy, move, trash, new folder, rename) into a plan of
+primitive steps and records the steps that actually ran. Undo executes the inverse of that
+record, and the result of the undo is what redo inverts, so both directions share one executor.
+Nothing is deleted: removed and replaced items go to the Trash, which is what makes every step
+reversible. Plans with more than one step run on a worker thread; one operation runs at a time.
+
+`FileClipboard` (app layer) puts file URLs on the system clipboard, so copy and paste work with
+Finder. "Cut" is remembered inside the app and becomes a move on paste.
+
+In QML, `FileActions.qml` is the single entry point for what the user can do with the selection;
+the menu bar, context menus and keyboard handling call it. `Folder` rebuilds its listing when the
+directory changes on disk and `FileActions` carries the selection across by path.
 
 ## Theming
 

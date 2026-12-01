@@ -2,11 +2,14 @@
 
 #include <QAbstractListModel>
 #include <QFileInfoList>
+#include <QFileSystemWatcher>
+#include <QTimer>
 
 namespace core {
 
 // Lists one directory: folders first, then files, hidden entries left out.
-// `filter` narrows the listing to names containing the text.
+// `filter` narrows the listing to names containing the text. The listing
+// follows changes made to the folder on disk.
 class FolderModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -18,7 +21,7 @@ class FolderModel : public QAbstractListModel
     Q_PROPERTY(QStringList segments READ segments NOTIFY pathChanged)
 
 public:
-    enum Role { NameRole = Qt::UserRole + 1, IsDirRole, SizeRole, ModifiedRole };
+    enum Role { NameRole = Qt::UserRole + 1, IsDirRole, SizeRole, ModifiedRole, FilePathRole };
 
     explicit FolderModel(QObject *parent = nullptr);
 
@@ -37,6 +40,9 @@ public:
     void setFilter(const QString &filter);
 
     Q_INVOKABLE void open(int row); // enters the folder at `row`; files are ignored for now
+    Q_INVOKABLE QString pathAt(int row) const;
+    Q_INVOKABLE bool isDirAt(int row) const;
+    Q_INVOKABLE int rowOf(const QString &path) const;
     Q_INVOKABLE void goUp();
     Q_INVOKABLE void goBack();
     Q_INVOKABLE void goForward();
@@ -54,6 +60,8 @@ private:
     QStringList m_forward;
     QString m_filter;
     QFileInfoList m_entries;
+    QFileSystemWatcher m_watcher;
+    QTimer m_refreshTimer; // coalesces bursts of change notifications
 };
 
 } // namespace core
