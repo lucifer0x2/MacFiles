@@ -1,16 +1,17 @@
 import QtQuick
-import Qt.labs.platform as Platform
 import Nautilus
 import Nautilus.Native
 
-// List view of the current folder: selection by mouse and keyboard, and the
-// context menus.
+// List view of the current folder: selection by mouse, rubber band and
+// keyboard, drag and drop, and the context menus.
 Rectangle {
     id: root
 
     required property FileActions actions
     property int anchorRow: -1 // where a Shift range starts
     property int cursorRow: -1 // the row keyboard navigation moves from
+
+    readonly property int rowPitch: 42 // row height plus spacing
 
     color: Theme.viewBg
 
@@ -40,7 +41,7 @@ Rectangle {
                 anchorRow = row
             }
             cursorRow = row
-            itemMenu.open()
+            menus.openForSelection()
             return
         }
         if ((modifiers & Qt.ShiftModifier) && anchorRow >= 0) {
@@ -55,16 +56,103 @@ Rectangle {
         cursorRow = row
     }
 
+    // Dragging a row drags the whole selection; an unselected row becomes it.
+    function startDrag(row, item) {
+        if (!actions.isSelected(row)) {
+            actions.selectOnly(row)
+            anchorRow = row
+        }
+        dragProxy.paths = actions.selectedPaths
+        item.grabToImage(result => {
+            dragProxy.Drag.imageSource = result.url
+            dragProxy.Drag.active = true
+        })
+    }
+
+    // Items dragged inside the app move, or copy with Option held. Items
+    // coming from another app are always copied, never moved out from under it.
+    function handleDrop(drop, directory) {
+        const internal = drop.source === dragProxy
+        const paths = App.localPaths(drop.urls)
+        const copy = !internal || drop.proposedAction === Qt.CopyAction
+        if (paths.length === 0 || paths.includes(directory) || (internal && !copy && directory === Folder.path)) {
+            drop.accepted = false
+            return
+        }
+        drop.accept(copy ? Qt.CopyAction : Qt.MoveAction)
+        actions.transferTo(paths, !copy, directory)
+    }
+
+    function scrollBy(pixels) {
+        const limit = Math.max(0, list.contentHeight - list.height)
+        list.contentY = Math.max(0, Math.min(limit, list.contentY + pixels))
+    }
+
+    FileMenus {
+        id: menus
+        actions: root.actions
+    }
+
+    Item {
+        id: dragProxy
+        property var paths: []
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+        Drag.mimeData: ({ "text/uri-list": App.fileUrls(paths).join("\r\n") })
+        Drag.onDragFinished: Drag.active = false
+    }
+
+    // Drops on empty space land in the current folder.
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => root.handleDrop(drop, Folder.path)
+    }
+
     // Clicks on empty space.
     TapHandler {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
+            if (band.justFinished) // the release that ends a rubber band is not a click
+                return
             list.forceActiveFocus()
-            root.actions.selection.clearSelection()
+            root.actions.clearSelection()
             root.anchorRow = -1
             root.cursorRow = -1
             if (button === Qt.RightButton)
-                backgroundMenu.open()
+                menus.openForBackground()
+        }
+    }
+
+    // Rubber band, started on empty space. Cmd adds to the selection.
+    DragHandler {
+        id: band
+        target: null
+        acceptedButtons: Qt.LeftButton
+        property var keep: []
+        property bool justFinished: false
+
+        onActiveChanged: {
+            if (!active) {
+                justFinished = true
+                Qt.callLater(() => band.justFinished = false)
+                return
+            }
+            list.forceActiveFocus()
+            keep = (centroid.modifiers & Qt.ControlModifier) ? root.actions.selectedRows.slice() : []
+        }
+        onCentroidChanged: {
+            if (!active)
+                return
+            // Band edges in list content coordinates.
+            const top = Math.min(centroid.pressPosition.y, centroid.position.y) - list.y + list.contentY
+            const bottom = Math.max(centroid.pressPosition.y, centroid.position.y) - list.y + list.contentY
+            const first = Math.max(0, Math.floor(top / root.rowPitch))
+            const last = Math.min(list.count - 1, Math.floor(bottom / root.rowPitch))
+            if (bottom < 0 || first > last)
+                root.actions.setSelection(keep)
+            else
+                root.actions.selectRange(first, last, keep)
         }
     }
 
@@ -77,6 +165,9 @@ Rectangle {
         model: Folder
         focus: true
         activeFocusOnTab: true
+        // Dragging with the mouse selects or moves files; it must not flick
+        // the view. Scrolling is done by the wheel handler below.
+        interactive: false
 
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Files")
@@ -89,12 +180,31 @@ Rectangle {
                 root.actions.selectOnly(row)
                 root.actions.openSelection()
             }
+            onDragRequested: (row, item) => root.startDrag(row, item)
+            onDropReceived: (directory, drop) => root.handleDrop(drop, directory)
         }
 
         Keys.onUpPressed: event => root.moveCursor(-1, event.modifiers & Qt.ShiftModifier)
         Keys.onDownPressed: event => root.moveCursor(1, event.modifiers & Qt.ShiftModifier)
         Keys.onReturnPressed: root.actions.rename() // Return renames, as in Finder
-        Keys.onEscapePressed: root.actions.selection.clearSelection()
+        Keys.onEscapePressed: root.actions.clearSelection()
+    }
+
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.scrollBy(event.pixelDelta.y !== 0 ? -event.pixelDelta.y : -event.angleDelta.y / 2)
+    }
+
+    Rectangle {
+        visible: band.active
+        x: Math.min(band.centroid.pressPosition.x, band.centroid.position.x)
+        y: Math.min(band.centroid.pressPosition.y, band.centroid.position.y)
+        width: Math.abs(band.centroid.position.x - band.centroid.pressPosition.x)
+        height: Math.abs(band.centroid.position.y - band.centroid.pressPosition.y)
+        radius: 3
+        color: Qt.alpha(Theme.accentBg, 0.2)
+        border.width: 1
+        border.color: Theme.accentBg
     }
 
     Text {
@@ -105,43 +215,12 @@ Rectangle {
         font.pixelSize: Theme.fontSize + 4
     }
 
-    Platform.Menu {
-        id: itemMenu
-        Platform.MenuItem { text: qsTr("Open"); onTriggered: root.actions.openSelection() }
-        Platform.MenuSeparator {}
-        Platform.MenuItem { text: qsTr("Cut"); onTriggered: root.actions.cut() }
-        Platform.MenuItem { text: qsTr("Copy"); onTriggered: root.actions.copy() }
-        Platform.MenuItem {
-            text: qsTr("Paste")
-            enabled: Clipboard.canPaste
-            onTriggered: root.actions.paste()
-        }
-        Platform.MenuSeparator {}
-        Platform.MenuItem {
-            text: qsTr("Rename…")
-            enabled: root.actions.count === 1
-            onTriggered: root.actions.rename()
-        }
-        Platform.MenuItem { text: qsTr("Move to Trash"); onTriggered: root.actions.trash() }
-    }
-
-    Platform.Menu {
-        id: backgroundMenu
-        Platform.MenuItem { text: qsTr("New Folder…"); onTriggered: root.actions.newFolder() }
-        Platform.MenuSeparator {}
-        Platform.MenuItem {
-            text: qsTr("Paste")
-            enabled: Clipboard.canPaste
-            onTriggered: root.actions.paste()
-        }
-        Platform.MenuItem { text: qsTr("Select All"); onTriggered: root.actions.selectAll() }
-    }
-
     Connections {
         target: Folder
         function onPathChanged() {
             root.anchorRow = -1
             root.cursorRow = -1
+            list.contentY = 0
         }
     }
 }

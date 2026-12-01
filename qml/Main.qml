@@ -1,5 +1,4 @@
 import QtQuick
-import QtQml.Models
 import Nautilus
 import Nautilus.Native
 
@@ -24,20 +23,16 @@ Window {
 
     Component.onCompleted: nativeHeaderHeight = App.setupMainWindow(window)
 
-    ItemSelectionModel {
-        id: selectionModel
-        model: Folder
-    }
-
     FileActions {
         id: fileActions
-        selection: selectionModel
+        objectName: "fileActions"
         onRenameRequested: path => nameDialog.openForRename(path)
         onNewFolderRequested: nameDialog.openForNewFolder()
-        onConflictsFound: (names, sources, isMove) => {
+        onConflictsFound: (names, sources, isMove, directory) => {
             conflictDialog.names = names
             conflictDialog.sources = sources
             conflictDialog.isMove = isMove
+            conflictDialog.directory = directory
             conflictDialog.open = true
         }
     }
@@ -60,6 +55,7 @@ Window {
             headerHeight: window.headerHeight
             searchActive: window.searchActive
             onSearchToggled: window.searchActive = !window.searchActive
+            onDropped: (directory, drop) => fileList.handleDrop(drop, directory)
             onDragStarted: window.startSystemMove()
             onZoomRequested: App.zoom(window)
         }
@@ -77,6 +73,7 @@ Window {
 
         FileList {
             id: fileList
+            objectName: "fileList"
             actions: fileActions
             anchors.left: sidebar.right
             anchors.right: parent.right
@@ -110,7 +107,8 @@ Window {
         parent: content
         property var sources: []
         property bool isMove: false
-        onResolved: policy => fileActions.transfer(sources, isMove, policy)
+        property string directory
+        onResolved: policy => fileActions.run(sources, isMove, directory, policy)
         onOpenChanged: if (!open) fileList.takeFocus()
     }
 

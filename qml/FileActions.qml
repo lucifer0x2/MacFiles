@@ -1,38 +1,49 @@
 import QtQml
-import QtQml.Models
 import Nautilus.Native
 
 // What the user can do with the selection in the current folder. The menu
-// bar, the context menus and keyboard handling all go through this object.
+// bar, the context menus, drag and drop and keyboard handling all go through
+// this object. It also owns the selection: a sorted list of row numbers.
 QtObject {
     id: root
 
-    required property ItemSelectionModel selection
-
-    readonly property var selectedRows: selection.selectedIndexes.map(index => index.row).sort((a, b) => a - b)
+    property var selectedRows: []
     readonly property var selectedPaths: selectedRows.map(row => Folder.pathAt(row))
     readonly property int count: selectedRows.length
 
     signal renameRequested(string path)
     signal newFolderRequested()
-    signal conflictsFound(var names, var sources, bool isMove)
+    signal conflictsFound(var names, var sources, bool isMove, string directory)
 
     // Paths to select once the folder listing catches up with a change.
     property var pendingSelection: []
     property var savedSelection: []
 
+    // --- selection -----------------------------------------------------------
+
+    function setSelection(rows) {
+        selectedRows = Array.from(new Set(rows)).sort((a, b) => a - b)
+    }
+
+    function clearSelection() {
+        if (selectedRows.length > 0)
+            selectedRows = []
+    }
+
     function selectOnly(row) {
-        selection.select(Folder.index(row, 0), ItemSelectionModel.ClearAndSelect)
+        setSelection([row])
     }
 
     function toggle(row) {
-        selection.select(Folder.index(row, 0), ItemSelectionModel.Toggle)
+        setSelection(isSelected(row) ? selectedRows.filter(other => other !== row) : selectedRows.concat(row))
     }
 
-    function selectRange(from, to) {
-        selection.clearSelection()
-        for (let row = Math.min(from, to); row <= Math.max(from, to); ++row)
-            selection.select(Folder.index(row, 0), ItemSelectionModel.Select)
+    // Selects from..to inclusive, on top of `keep` (rows that stay selected).
+    function selectRange(from, to, keep) {
+        const rows = keep ? keep.slice() : []
+        for (let row = Math.max(0, Math.min(from, to)); row <= Math.min(Folder.rowCount() - 1, Math.max(from, to)); ++row)
+            rows.push(row)
+        setSelection(rows)
     }
 
     function selectAll() {
@@ -42,6 +53,8 @@ QtObject {
     function isSelected(row) {
         return selectedRows.includes(row)
     }
+
+    // --- actions -------------------------------------------------------------
 
     function openSelection() {
         if (count === 1 && Folder.isDirAt(selectedRows[0])) {
@@ -65,24 +78,35 @@ QtObject {
     }
 
     function paste() {
+        pasteInto(Folder.path)
+    }
+
+    function pasteInto(directory) {
         const sources = Clipboard.paths()
         if (sources.length === 0)
             return
         const isMove = Clipboard.isCut()
-        const names = FileOps.conflicts(sources, Folder.path)
-        if (names.length > 0)
-            conflictsFound(names, sources, isMove)
-        else
-            transfer(sources, isMove, 0)
+        if (isMove)
+            Clipboard.clear()
+        transferTo(sources, isMove, directory)
     }
 
-    function transfer(sources, isMove, policy) {
-        if (isMove) {
-            FileOps.move(sources, Folder.path, policy)
-            Clipboard.clear()
-        } else {
-            FileOps.copy(sources, Folder.path, policy)
-        }
+    // Copies or moves `sources` into `directory`, asking first when names collide.
+    function transferTo(sources, isMove, directory) {
+        if (sources.length === 0)
+            return
+        const names = FileOps.conflicts(sources, directory)
+        if (names.length > 0)
+            conflictsFound(names, sources, isMove, directory)
+        else
+            run(sources, isMove, directory, 0)
+    }
+
+    function run(sources, isMove, directory, policy) {
+        if (isMove)
+            FileOps.move(sources, directory, policy)
+        else
+            FileOps.copy(sources, directory, policy)
     }
 
     function trash() {
@@ -99,24 +123,31 @@ QtObject {
         newFolderRequested()
     }
 
+    // The selection, or the current folder when nothing is selected.
+    function copyLocation() {
+        App.copyText(count > 0 ? selectedPaths.join("\n") : Folder.path)
+    }
+
+    function showInFinder() {
+        App.revealInFinder(count > 0 ? selectedPaths : [Folder.path])
+    }
+
     // The listing is rebuilt whenever the folder changes on disk; carry the
-    // selection across by path.
+    // selection across by path. After navigating, none of the old paths exist
+    // in the new listing, so the selection ends up empty.
     property Connections folderWatch: Connections {
         target: Folder
         function onModelAboutToBeReset() { root.savedSelection = root.selectedPaths }
         function onModelReset() {
             const wanted = root.pendingSelection.length > 0 ? root.pendingSelection : root.savedSelection
-            for (const path of wanted) {
-                const row = Folder.rowOf(path)
-                if (row >= 0)
-                    root.selection.select(Folder.index(row, 0), ItemSelectionModel.Select)
-            }
-            if (root.pendingSelection.some(path => Folder.rowOf(path) >= 0))
+            const rows = wanted.map(path => Folder.rowOf(path)).filter(row => row >= 0)
+            if (root.pendingSelection.length > 0 && rows.length > 0)
                 root.pendingSelection = []
+            root.setSelection(rows)
         }
         function onPathChanged() {
             root.pendingSelection = []
-            root.selection.clearSelection()
+            root.clearSelection()
         }
     }
 }

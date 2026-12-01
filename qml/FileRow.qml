@@ -2,8 +2,8 @@ import QtQuick
 import Nautilus
 import Nautilus.Native
 
-// One row of the list view. Clicks are reported to the list, which owns the
-// selection rules.
+// One row of the list view. Clicks, drags and drops are reported to the list,
+// which owns the selection and transfer rules.
 Rectangle {
     id: row
 
@@ -17,6 +17,8 @@ Rectangle {
     property bool selected: false
     signal pressed(int index, int button, int modifiers)
     signal activated(int index)
+    signal dragRequested(int index, Item item)
+    signal dropReceived(string directory, var drop)
 
     readonly property color foreground: selected ? Theme.accentFg : Theme.viewFg
     readonly property color secondary: selected ? Theme.accentFg : Theme.dimFg
@@ -25,13 +27,16 @@ Rectangle {
     radius: Theme.radiusRow
     color: selected ? Theme.accentBg : "transparent"
     opacity: Clipboard.cutPaths.includes(filePath) ? 0.5 : 1
+    // A folder under a drag shows where the items would land.
+    border.width: dropArea.containsDrag ? 2 : 0
+    border.color: Theme.accentBg
 
     Accessible.role: Accessible.ListItem
     Accessible.name: name
     Accessible.selected: selected
     Accessible.onPressAction: row.pressed(row.index, Qt.LeftButton, Qt.NoModifier)
 
-    StateLayer { hovered: hover.hovered && !row.selected }
+    StateLayer { hovered: (hover.hovered || dropArea.containsDrag) && !row.selected }
 
     Icon {
         id: glyph
@@ -76,11 +81,26 @@ Rectangle {
         font.pixelSize: Theme.fontSize - 1
     }
 
+    DropArea {
+        id: dropArea
+        anchors.fill: parent
+        enabled: row.isDir
+        keys: ["text/uri-list"]
+        onDropped: drop => row.dropReceived(row.filePath, drop)
+    }
+
     HoverHandler { id: hover }
     TapHandler {
+        id: tap
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: (point, button) => row.pressed(row.index, button, point.modifiers)
+        // Modifiers live on the handler's point; the event point has none.
+        onTapped: (point, button) => row.pressed(row.index, button, tap.point.modifiers)
         onDoubleTapped: (point, button) => { if (button === Qt.LeftButton) row.activated(row.index) }
+    }
+    DragHandler {
+        target: null
+        acceptedButtons: Qt.LeftButton
+        onActiveChanged: if (active) row.dragRequested(row.index, row)
     }
 }

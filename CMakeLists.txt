@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.9 REQUIRED COMPONENTS Core Concurrent Gui Qml Quick Svg Test)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Core Concurrent Gui Qml Quick Svg Test Widgets)
 qt_standard_project_setup(REQUIRES 6.9)
 
 # --- core: no UI, no platform headers ---------------------------------------
@@ -32,20 +32,23 @@ qt_add_resources(nautilus_theme "builtin_themes" PREFIX "/" FILES
 
 # --- platform: the only AppKit user ------------------------------------------
 add_library(nautilus_platform STATIC
-    src/platform/macos/WindowChrome.mm src/platform/macos/WindowChrome.h)
+    src/platform/macos/WindowChrome.mm src/platform/macos/WindowChrome.h
+    src/platform/macos/Workspace.mm src/platform/macos/Workspace.h)
 target_include_directories(nautilus_platform PUBLIC src)
 target_link_libraries(nautilus_platform PUBLIC Qt6::Gui "-framework AppKit")
-set_source_files_properties(src/platform/macos/WindowChrome.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
+    PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 
-# --- app ------------------------------------------------------------------------
-qt_add_executable(Nautilus MACOSX_BUNDLE
-    src/main.cpp
+# --- ui: QML module plus the objects it talks to; shared by the app and UI tests
+qt_add_library(nautilus_ui STATIC
     src/AppController.cpp src/AppController.h
-    src/FileClipboard.cpp src/FileClipboard.h)
+    src/FileClipboard.cpp src/FileClipboard.h
+    src/QmlRegistration.cpp src/QmlRegistration.h)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-qt_add_qml_module(Nautilus
+qt_add_qml_module(nautilus_ui
     URI Nautilus
     VERSION 1.0
+    NO_PLUGIN
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
@@ -55,6 +58,7 @@ qt_add_qml_module(Nautilus
         qml/FileList.qml
         qml/FileRow.qml
         qml/FileActions.qml
+        qml/FileMenus.qml
         qml/NameDialog.qml
         qml/ConflictDialog.qml
         qml/SettingsWindow.qml
@@ -66,7 +70,7 @@ qt_add_qml_module(Nautilus
         qml/components/DialogCard.qml
         qml/components/Toast.qml
         qml/components/StateLayer.qml)
-qt_add_resources(Nautilus "icons" PREFIX "/icons" BASE assets/icons FILES
+qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/nautilus-edit-find.svg
     assets/icons/go-previous-symbolic.svg
     assets/icons/go-next-symbolic.svg
@@ -75,10 +79,25 @@ qt_add_resources(Nautilus "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/folder-documents-symbolic.svg
     assets/icons/folder-download-symbolic.svg
     assets/icons/folder-pictures-symbolic.svg
+    assets/icons/edit-cut-symbolic.svg
+    assets/icons/edit-copy-symbolic.svg
+    assets/icons/edit-paste-symbolic.svg
+    assets/icons/user-trash-symbolic.svg
+    assets/icons/folder-new-symbolic.svg
+    assets/icons/document-open-symbolic.svg
+    assets/icons/edit-select-all-symbolic.svg
+    assets/icons/document-edit-symbolic.svg
+    assets/icons/go-jump-symbolic.svg
+    assets/icons/system-file-manager-symbolic.svg
     assets/icons/folder.svg
     assets/icons/text-x-generic.svg)
-target_link_libraries(Nautilus PRIVATE
+target_include_directories(nautilus_ui PUBLIC src)
+target_link_libraries(nautilus_ui PUBLIC
     nautilus_core nautilus_theme nautilus_platform Qt6::Quick Qt6::Qml)
+
+# --- app ------------------------------------------------------------------------
+qt_add_executable(Nautilus MACOSX_BUNDLE src/main.cpp)
+target_link_libraries(Nautilus PRIVATE nautilus_ui)
 set_target_properties(Nautilus PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Nautilus"
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.example.nautilus-macos"
@@ -93,3 +112,7 @@ add_test(NAME tst_theme COMMAND tst_theme)
 qt_add_executable(tst_fileops tests/tst_fileops.cpp)
 target_link_libraries(tst_fileops PRIVATE nautilus_core Qt6::Test)
 add_test(NAME tst_fileops COMMAND tst_fileops)
+
+qt_add_executable(tst_ui tests/tst_ui.cpp)
+target_link_libraries(tst_ui PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)
+add_test(NAME tst_ui COMMAND tst_ui)

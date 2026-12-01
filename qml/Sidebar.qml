@@ -12,6 +12,7 @@ Rectangle {
     signal searchToggled()
     signal dragStarted()
     signal zoomRequested()
+    signal dropped(string directory, var drop)
 
     color: Theme.sidebarBg
 
@@ -56,6 +57,7 @@ Rectangle {
             text: modelData.name
             selected: Folder.path === modelData.path
             onClicked: Folder.path = modelData.path
+            onDropReceived: drop => root.dropped(modelData.path, drop)
         }
     }
 

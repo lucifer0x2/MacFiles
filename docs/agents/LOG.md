@@ -12,3 +12,11 @@
 - Decision: Cut, Copy, Paste and Select All menu items use `NoRole`; with the default role macOS treats them as text-editing commands and the QML handlers never run.
 - Result: `tst_fileops` passes with a fake Trash. In the running app: copy and paste, New Folder, Move to Trash and its undo were checked against the disk.
 - Open: rename dialog, cut and paste, conflict dialog, context menus, Shift/Cmd selection and keyboard navigation were not exercised in the running app.
+
+### Drag and drop, rubber band, context menus — 2026-12-01
+
+- Fixed: a row stayed highlighted after opening a folder (stale `ItemSelectionModel` indexes). Selection is now a plain row list owned by `FileActions`.
+- Fixed: Cmd-click and Shift-click ignored the modifier (read from the event point, which has none). Found by `tst_ui`.
+- Decision: the QML module moved into the static library `nautilus_ui` so `tst_ui` can load the real UI offscreen. Synthetic pointer input against the on-screen app was unreliable.
+- Result: `tst_ui` covers click/Cmd/Shift selection, rubber band, arrow keys, selection after navigation and refresh, and a drop from another app.
+- Open: starting a real drag (`Drag.Automatic`) and the context-menu icons were not seen in the running app.

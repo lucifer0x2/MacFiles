@@ -12,7 +12,8 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Use `rg`/`rg --files` and read through the shell; use `apply_patch` to edit code. Do not use Python for routine text operations. Exclude .git, build from searches.
 - Prefer explicit RTK where supported (`rtk ls`, `rtk git status`); use raw output for diffs, debugging and evidence. Do not enable hooks/proxy/experimental features on your own. See `~/.codex/RTK.md`.
 - Codex: while a worker runs, wait only with `wait_threads`; do not read/edit/review source or comment midway; accept after handoff. Handle user steering when it arrives.
-- Verify exactly the changed area; record a pass only after running it (`cmake --build build && ctest --test-dir build`). UI changes are checked in the running app, in a light and a dark theme.
+- Verify exactly the changed area; record a pass only after running it (`cmake --build build && ctest --test-dir build`). UI behavior gets a case in `tests/tst_ui.cpp` (offscreen, no window); looks are checked in the running app, in a light and a dark theme.
+- Other instances of the app may be running and belong to the user. Start a test instance with its own `HOME`, act only on that process id, and stop it by id, never by name.
 - Version only source, tests, conclusion reports and rerun commands; build output and generated logs must be ignored, never committed.
 - Do not write demo or test data into the real `~/.nautilus`; tests use a temporary directory (`QTemporaryDir`) and pass it to the code under test.
 - Write to `docs/agents/LOG.md` at each assignment, result, blocker found and before stopping (format under "Log and memory"). Never put secrets or the user's private data into the repository.
@@ -55,8 +56,8 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 ## Current status — 2026-12-01
 
 - Project started: C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS. The product name is provisional ("Nautilus" is upstream's name).
-- Done: app shell (sidebar, header bar with native window buttons and Search, folder list with back/forward), theme system (built-in Adwaita Light/Dark, user themes from `~/.nautilus/themes`, Settings window), upstream icons, file operations with undo/redo (copy, cut, paste, rename, trash, new folder, conflict dialog), multiple selection and context menus.
-- Next, in order: `docs/ROADMAP.md`. Open in groups 1–2: drag and drop, rubber-band selection, per-file copy progress.
+- Done: app shell, theme system with user themes, upstream icons, file operations with undo/redo, selection (click, Cmd, Shift, keys, rubber band), drag and drop, context menus with icons, offscreen UI tests.
+- Next, in order: `docs/ROADMAP.md` group 3 (views). Not yet seen in the running app: a real drag between windows or to Finder, and the menu icons.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 
 ## References

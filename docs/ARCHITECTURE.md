@@ -10,11 +10,11 @@ behavior and look; nothing links against GTK, GLib or GVfs.
 | Core | `src/core` | Qt Core, Qt Concurrent | Folder listing, navigation history, places, file operations. No UI, no platform headers. |
 | Theme | `src/theme` | Qt Gui | Theme files to tokens; registry, user overrides, selection. |
 | Platform | `src/platform/macos` | Qt Gui, AppKit | Objective-C++. The only code that includes AppKit. |
-| App | `src/main.cpp`, `src/AppController.*` | all of the above | Wires objects together and exposes them to QML. |
-| UI | `qml` | the `Nautilus.Native` singletons | Views and components. No business logic. |
+| UI library | `qml`, `src/AppController.*`, `src/FileClipboard.*`, `src/QmlRegistration.*` | all of the above | The QML module `Nautilus` (views and components, no business logic) and the objects it talks to. A static library, so the app and the UI tests load the same UI. |
+| App | `src/main.cpp` | UI library | Creates the objects and starts the engine. |
 
-Dependencies point downward only. QML reaches C++ through singletons registered in `main.cpp`
-under `Nautilus.Native`: `ThemeManager`, `Folder` (a `core::FolderModel`), `FileOps`
+Dependencies point downward only. QML reaches C++ through singletons registered by
+`registerQmlBackend` under `Nautilus.Native`: `ThemeManager`, `Folder` (a `core::FolderModel`), `FileOps`
 (`core::FileOperations`), `Clipboard` (`FileClipboard`) and `App`.
 
 ## Window chrome
@@ -40,9 +40,15 @@ reversible. Plans with more than one step run on a worker thread; one operation 
 `FileClipboard` (app layer) puts file URLs on the system clipboard, so copy and paste work with
 Finder. "Cut" is remembered inside the app and becomes a move on paste.
 
-In QML, `FileActions.qml` is the single entry point for what the user can do with the selection;
-the menu bar, context menus and keyboard handling call it. `Folder` rebuilds its listing when the
-directory changes on disk and `FileActions` carries the selection across by path.
+In QML, `FileActions.qml` owns the selection (a sorted list of rows) and is the single entry
+point for what the user can do with it; the menu bar, context menus (`FileMenus.qml`), drag and
+drop and keyboard handling call it. `Folder` rebuilds its listing when the directory changes on
+disk and `FileActions` carries the selection across by path.
+
+Drag and drop: dragging a row drags the whole selection as file URLs, so it also works towards
+Finder. Drops land on folder rows, sidebar places or the empty space of the view. Inside the app
+a drop moves, or copies with Option held; a drop from another app always copies. The list view
+does not flick with the mouse, because a drag there selects (rubber band) or moves files.
 
 ## Theming
 
@@ -56,5 +62,7 @@ Unmodified upstream SVGs in `assets/icons` (sources and licences in its README).
 
 ## Tests
 
-`tests/` holds Qt Test cases for C++ logic. They use temporary directories and never read or
-write the real `~/.nautilus`.
+`tests/` holds Qt Test cases. `tst_theme` and `tst_fileops` cover C++ logic; `tst_ui` loads the
+real QML on the offscreen platform and drives it with mouse and key events, so no window
+appears. All of them use temporary directories and never touch the real `~/.nautilus`, the Trash
+or the user's clipboard.

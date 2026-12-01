@@ -8,6 +8,7 @@ Rectangle {
     property string text
     property bool selected: false
     signal clicked()
+    signal dropReceived(var drop)
 
     implicitHeight: 34
     radius: Theme.radiusRow
@@ -17,8 +18,15 @@ Rectangle {
     Accessible.name: text
     Accessible.onPressAction: root.clicked()
 
+    DropArea {
+        id: dropArea
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => root.dropReceived(drop)
+    }
+
     StateLayer {
-        hovered: hover.hovered && !root.selected
+        hovered: (hover.hovered || dropArea.containsDrag) && !root.selected
         pressed: tap.pressed
     }
 

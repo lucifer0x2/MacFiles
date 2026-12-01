@@ -1,5 +1,6 @@
 #include "WindowChrome.h"
 
+#include <QGuiApplication>
 #include <QWindow>
 
 #import <AppKit/AppKit.h>
@@ -10,7 +11,8 @@ namespace {
 
 NSWindow *nativeWindow(QWindow *window)
 {
-    if (!window)
+    // Other platform plugins (offscreen, used by tests) have no NSView behind winId().
+    if (!window || QGuiApplication::platformName() != QLatin1String("cocoa"))
         return nil;
     NSView *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
     return view.window;
