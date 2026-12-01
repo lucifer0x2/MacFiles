@@ -42,6 +42,7 @@ set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/maco
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
 qt_add_library(nautilus_ui STATIC
     src/AppController.cpp src/AppController.h
+    src/DragImage.cpp src/DragImage.h
     src/FileClipboard.cpp src/FileClipboard.h
     src/QmlRegistration.cpp src/QmlRegistration.h)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

@@ -1,6 +1,7 @@
 // Drives the real QML UI on the offscreen platform: no window appears and the
 // user's files, Trash and clipboard are not touched.
 #include "AppController.h"
+#include "DragImage.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
 #include "core/FileOperations.h"
@@ -133,7 +134,10 @@ private slots:
 
     void rubberBandSelectsTheRowsItCovers()
     {
+        QQuickItem *band = m_window->findChild<QQuickItem *>("rubberBand");
+        QVERIFY(band && !band->isVisible());
         drag(emptyPoint(), rowPoint(3), false);
+        QVERIFY(band->isVisible());
         QCOMPARE(selection(), (QList<int>{3, 4})); // while dragging
         QTest::mouseRelease(m_window, Qt::LeftButton, Qt::NoModifier, rowPoint(3));
         QCOMPARE(selection(), (QList<int>{3, 4})); // the release does not clear it
@@ -169,6 +173,18 @@ private slots:
         QVERIFY(QFile::exists(file.fileName())); // copied, not moved
         QCOMPARE(drop.property("action").toInt(), int(Qt::CopyAction));
         QTRY_VERIFY(!m_operations.isBusy());
+    }
+
+    // On a Retina screen the grab has twice the pixels of the item.
+    void dragImageIsTheSizeOfTheItemAndFilled()
+    {
+        QImage grab(400, 80, QImage::Format_ARGB32_Premultiplied);
+        grab.setDevicePixelRatio(2.0);
+        grab.fill(Qt::red);
+        const QPixmap pixmap = makeDragPixmap(grab, QSizeF(200, 40));
+        QCOMPARE(pixmap.deviceIndependentSize(), QSizeF(200, 40));
+        // The picture reaches the far corner instead of sitting in one quarter.
+        QVERIFY(pixmap.toImage().pixelColor(399, 79).alpha() > 0);
     }
 
     // The list must not wait for the file-system watcher after an operation.

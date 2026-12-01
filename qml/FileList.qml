@@ -118,18 +118,26 @@ Rectangle {
         acceptedButtons: Qt.LeftButton
         property var keep: []
         property bool justFinished: false
+        // A drag that starts on a row moves files; only one that starts on
+        // empty space draws the band.
+        property bool onEmptySpace: false
+        readonly property bool drawing: active && onEmptySpace
 
         onActiveChanged: {
             if (!active) {
-                justFinished = true
+                justFinished = onEmptySpace
                 Qt.callLater(() => band.justFinished = false)
                 return
             }
+            onEmptySpace = list.indexAt(centroid.pressPosition.x - list.x,
+                                        centroid.pressPosition.y - list.y + list.contentY) < 0
+            if (!onEmptySpace)
+                return
             list.forceActiveFocus()
             keep = (centroid.modifiers & Qt.ControlModifier) ? root.actions.selectedRows.slice() : []
         }
         onCentroidChanged: {
-            if (!active)
+            if (!drawing)
                 return
             // Band edges in list content coordinates.
             const top = Math.min(centroid.pressPosition.y, centroid.position.y) - list.y + list.contentY
@@ -183,7 +191,8 @@ Rectangle {
     }
 
     Rectangle {
-        visible: band.active
+        objectName: "rubberBand"
+        visible: band.drawing
         x: Math.min(band.centroid.pressPosition.x, band.centroid.position.x)
         y: Math.min(band.centroid.pressPosition.y, band.centroid.position.y)
         width: Math.abs(band.centroid.position.x - band.centroid.pressPosition.x)

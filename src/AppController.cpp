@@ -1,5 +1,7 @@
 #include "AppController.h"
 
+#include "DragImage.h"
+
 #include "core/Places.h"
 #include "platform/macos/WindowChrome.h"
 #include "platform/macos/Workspace.h"
@@ -7,7 +9,6 @@
 #include <QClipboard>
 #include <QDrag>
 #include <QMimeData>
-#include <QPainter>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
 #include <QDesktopServices>
@@ -73,16 +74,7 @@ void AppController::startFileDrag(QQuickItem *item, const QStringList &paths, co
         if (!item || !grab || grab->image().isNull())
             return;
 
-        // The grab is in device pixels. Telling the pixmap so keeps the drag
-        // image the size of the item instead of twice as large on Retina.
-        QImage image(grab->image().size(), QImage::Format_ARGB32_Premultiplied);
-        image.fill(Qt::transparent);
-        QPainter painter(&image);
-        painter.setOpacity(0.8);
-        painter.drawImage(0, 0, grab->image());
-        painter.end();
-        QPixmap pixmap = QPixmap::fromImage(image);
-        pixmap.setDevicePixelRatio(image.width() / qMax<qreal>(1.0, item->width()));
+        const QPixmap pixmap = makeDragPixmap(grab->image(), QSizeF(item->width(), item->height()));
 
         QList<QUrl> urls;
         for (const QString &path : paths)

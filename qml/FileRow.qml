@@ -27,9 +27,10 @@ Rectangle {
     radius: Theme.radiusRow
     color: selected ? Theme.accentBg : "transparent"
     // Dimmed while cut, and while it is being dragged.
-    opacity: Clipboard.cutPaths.includes(filePath) || (selected && App.dragging) ? 0.5 : 1
+    opacity: Clipboard.cutPaths.includes(filePath) || beingDragged ? 0.5 : 1
     // A folder under a drag shows where the items would land.
-    border.width: dropArea.containsDrag ? 2 : 0
+    readonly property bool beingDragged: selected && App.dragging
+    border.width: dropArea.containsDrag && !beingDragged ? 2 : 0
     border.color: Theme.accentBg
 
     Accessible.role: Accessible.ListItem

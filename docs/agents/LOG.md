@@ -26,3 +26,8 @@
 - Fixed: the list waited for the file-system watcher after an operation; it now refreshes when the operation ends.
 - Fixed: the drag image was drawn at device-pixel size with its corner on the pointer. Drags start in C++ with the right pixel ratio and the grab point as hot spot.
 - Open: the drag image and its slide-back were not seen in the running app by an agent; the user reported the problem and has to confirm the fix.
+
+### Drag image at half size — 2026-12-01
+
+- Fixed: the drag picture was painted through the grab's own pixel ratio and filled a quarter of the image. `makeDragPixmap` now copies pixel for pixel; `tst_ui` checks size and coverage.
+- Fixed: the rubber band also appeared when a drag started on a row, and a dragged folder highlighted itself as a drop target.
