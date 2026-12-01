@@ -57,20 +57,20 @@ Rectangle {
     }
 
     // Dragging a row drags the whole selection; an unselected row becomes it.
-    function startDrag(row, item, grabPoint) {
+    function startDrag(row, item) {
         if (!actions.isSelected(row)) {
             actions.selectOnly(row)
             anchorRow = row
         }
-        App.startFileDrag(item, actions.selectedPaths, grabPoint)
+        App.startFileDrag(item, actions.selectedPaths)
     }
 
     // Items dragged inside the app move, or copy with Option held. Items
     // coming from another app are always copied, never moved out from under it.
     function handleDrop(drop, directory) {
-        const internal = drop.formats.includes(App.internalDragFormat())
         const paths = App.localPaths(drop.urls)
-        const copy = !internal || drop.proposedAction === Qt.CopyAction
+        const internal = App.isOwnDrag(paths)
+        const copy = !internal || App.optionKeyHeld()
         if (paths.length === 0 || paths.includes(directory) || (internal && !copy && directory === Folder.path)) {
             drop.accepted = false
             return
@@ -175,7 +175,7 @@ Rectangle {
                 root.actions.selectOnly(row)
                 root.actions.openSelection()
             }
-            onDragRequested: (row, item, grabPoint) => root.startDrag(row, item, grabPoint)
+            onDragRequested: (row, item) => root.startDrag(row, item)
             onDropReceived: (directory, drop) => root.handleDrop(drop, directory)
         }
 

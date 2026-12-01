@@ -3,15 +3,16 @@
 #include "DragImage.h"
 
 #include "core/Places.h"
+#include "platform/macos/FileDrag.h"
 #include "platform/macos/Pointer.h"
 #include "platform/macos/WindowChrome.h"
 #include "platform/macos/Workspace.h"
 
 #include <QClipboard>
-#include <QDrag>
-#include <QMimeData>
+#include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
+#include <QQuickWindow>
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QPointer>
@@ -78,42 +79,45 @@ QStringList AppController::localPaths(const QList<QUrl> &urls) const
     return paths;
 }
 
-QString AppController::internalDragFormat() const
+bool AppController::isOwnDrag(const QStringList &paths) const
 {
-    return QStringLiteral("application/x-nautilus-macos-drag");
+    return m_sessions > 0 && paths == m_dragPaths;
 }
 
-void AppController::startFileDrag(QQuickItem *item, const QStringList &paths, const QPointF &grabPoint)
+bool AppController::optionKeyHeld() const
 {
-    if (!item || paths.isEmpty() || m_dragRunning || m_dragGrab)
+    return QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier);
+}
+
+void AppController::startFileDrag(QQuickItem *item, const QStringList &paths)
+{
+    if (!item || !item->window() || paths.isEmpty() || m_dragGrab)
         return;
     m_dragGrab = item->grabToImage();
     if (!m_dragGrab)
         return;
 
-    connect(m_dragGrab.data(), &QQuickItemGrabResult::ready, this, [this, item = QPointer<QQuickItem>(item), paths, grabPoint] {
+    connect(m_dragGrab.data(), &QQuickItemGrabResult::ready, this, [this, item = QPointer<QQuickItem>(item), paths] {
         const QSharedPointer<QQuickItemGrabResult> grab = std::move(m_dragGrab);
-        if (!item || !grab || grab->image().isNull())
+        if (!item || !item->window() || !grab || grab->image().isNull())
             return;
 
-        const QPixmap pixmap = makeDragPixmap(grab->image(), QSizeF(item->width(), item->height()));
-
-        QList<QUrl> urls;
-        for (const QString &path : paths)
-            urls.append(QUrl::fromLocalFile(path));
-        auto *data = new QMimeData;
-        data->setUrls(urls);
-        data->setData(internalDragFormat(), QByteArrayLiteral("1"));
-
-        auto *drag = new QDrag(item);
-        drag->setMimeData(data);
-        drag->setPixmap(pixmap);
-        drag->setHotSpot(grabPoint.toPoint());
-
-        m_dragRunning = true;
+        QQuickWindow *window = item->window();
+        const QRectF itemRect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        const bool started = platform::beginFileDrag(window, itemRect, makeDragImage(grab->image()), paths,
+                                                     [this] { m_sessions = qMax(0, m_sessions - 1); });
+        if (!started)
+            return;
+        ++m_sessions;
+        m_dragPaths = paths;
         setDragging(true);
-        drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::MoveAction);
-        m_dragRunning = false;
-        setDragging(false);
+
+        // AppKit now owns the mouse and Qt will never see the button go up.
+        // Tell the window it was released, away from any item, so the Qt Quick
+        // pointer handlers let go without treating it as a click.
+        const QPointF nowhere(-10000, -10000);
+        QMouseEvent release(QEvent::MouseButtonRelease, nowhere, window->mapToGlobal(nowhere), Qt::LeftButton,
+                            Qt::NoButton, QGuiApplication::queryKeyboardModifiers());
+        QCoreApplication::sendEvent(window, &release);
     });
 }

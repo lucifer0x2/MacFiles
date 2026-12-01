@@ -29,6 +29,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Every color, radius and duration in QML comes from the `Theme` singleton. No literal colors in components; a new visual need means a new token in `src/theme/ThemeTokens.cpp`, both built-in themes and `docs/THEMES.md`.
 - Icons are unmodified upstream GNOME files (`assets/icons`); do not redraw or edit them. Take a missing icon from adwaita-icon-theme or Nautilus and record it in `assets/icons/README.md`.
 - File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`).
+- File drags use the native session in `src/platform/macos/FileDrag.mm`. Do not go back to `QDrag` or the QML `Drag` type: both block the next drag for seconds and cannot size the image for Retina (see `docs/ARCHITECTURE.md`).
 - Hover, press and selection feedback appears instantly; only fade-outs are animated (`qml/components/StateLayer.qml`). Do not put a `Behavior` on a control's own state color.
 - Theme file format changes are compatibility changes: bump `formatVersion`, keep reading the old version, update `docs/THEMES.md` and the tests.
 - macOS conventions win in three places: native window buttons on the left, the system menu bar, and keyboard shortcuts/scrolling. Everything else follows Nautilus.

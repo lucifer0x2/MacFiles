@@ -47,9 +47,14 @@ disk, and at once when a file operation ends (the watcher alone lags by up to a 
 `FileActions` carries the selection across by path.
 
 Drag and drop: dragging a row drags the whole selection as file URLs, so it also works towards
-Finder. The drag is started in C++ (`AppController::startFileDrag`) because the QML `Drag` type
-cannot set the device pixel ratio of its image: the picture came out twice the size of the row
-on Retina and slid back to the wrong place. The image is held where the row was grabbed. Drops land on folder rows, sidebar places or the empty space of the view. Inside the app
+Finder. The drag is a native AppKit session (`platform::beginFileDrag`), not a `QDrag`:
+`QDrag::exec` returns only after the slide-back animation of a refused drop, and until then no
+new drag can start. A native session returns at once and several may be in flight. Its picture is
+laid exactly over the dragged row, so it stays where the row was grabbed and slides back onto it.
+Qt never sees the mouse button go up during such a session; `AppController` sends the window a
+release event far outside any item so the pointer handlers let go, and polls AppKit for the real
+release to end the dimming of the dragged rows.
+Drops land on folder rows, sidebar places or the empty space of the view. Inside the app
 a drop moves, or copies with Option held; a drop from another app always copies. The list view
 does not flick with the mouse, because a drag there selects (rubber band) or moves files.
 

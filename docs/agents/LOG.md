@@ -36,3 +36,10 @@
 
 - Fixed: `App.dragging` followed the drag session, which returns only after the slide-back animation. It now ends when the mouse button is released (polled through AppKit during the drag).
 - Open: a new drag cannot start until the previous session has returned; not seen in the running app by an agent.
+
+### Native drag session — 2026-12-01
+
+- Decision: file drags use `NSDraggingSession` directly. `QDrag::exec` blocked the next drag until the slide-back of a refused drop had finished.
+- Result: in the running app, a refused drop followed at once by a second drag onto a folder moved the file (checked on disk).
+- Note: `open build/Nautilus.app` reactivates an instance that is already running; a rebuilt binary needs the old instance quit first, or `open -n`.
+- Open: the drag picture and its slide-back were not seen in flight by an agent.

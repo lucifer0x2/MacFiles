@@ -17,7 +17,7 @@ Rectangle {
     property bool selected: false
     signal pressed(int index, int button, int modifiers)
     signal activated(int index)
-    signal dragRequested(int index, Item item, point grabPoint)
+    signal dragRequested(int index, Item item)
     signal dropReceived(string directory, var drop)
 
     readonly property color foreground: selected ? Theme.accentFg : Theme.viewFg
@@ -103,7 +103,6 @@ Rectangle {
     DragHandler {
         target: null
         acceptedButtons: Qt.LeftButton
-        // Where the row was grabbed, so the drag image stays put under the pointer.
-        onActiveChanged: if (active) row.dragRequested(row.index, row, centroid.pressPosition)
+        onActiveChanged: if (active) row.dragRequested(row.index, row)
     }
 }

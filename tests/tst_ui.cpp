@@ -175,16 +175,18 @@ private slots:
         QTRY_VERIFY(!m_operations.isBusy());
     }
 
-    // On a Retina screen the grab has twice the pixels of the item.
-    void dragImageIsTheSizeOfTheItemAndFilled()
+    // On a Retina screen the grab has twice the pixels of the item and says
+    // so; the drag picture must keep all of them.
+    void dragImageKeepsEveryPixelOfTheGrab()
     {
         QImage grab(400, 80, QImage::Format_ARGB32_Premultiplied);
         grab.setDevicePixelRatio(2.0);
         grab.fill(Qt::red);
-        const QPixmap pixmap = makeDragPixmap(grab, QSizeF(200, 40));
-        QCOMPARE(pixmap.deviceIndependentSize(), QSizeF(200, 40));
+        const QImage image = makeDragImage(grab);
+        QCOMPARE(image.size(), QSize(400, 80));
         // The picture reaches the far corner instead of sitting in one quarter.
-        QVERIFY(pixmap.toImage().pixelColor(399, 79).alpha() > 0);
+        QVERIFY(image.pixelColor(399, 79).alpha() > 0);
+        QVERIFY(image.pixelColor(399, 79).alpha() < 255); // translucent
     }
 
     // The list must not wait for the file-system watcher after an operation.

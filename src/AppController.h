@@ -31,15 +31,17 @@ public:
     Q_INVOKABLE void revealInFinder(const QStringList &paths);
     Q_INVOKABLE void copyText(const QString &text); // to the system clipboard
 
-    // Starts a system drag of `paths`. The drag image is a picture of `item`,
-    // held at `grabPoint` (item coordinates): it stays under the pointer where
-    // the user grabbed it, and slides back onto the item if the drop is refused.
-    // `dragging` is true from the start of the drag until the button is released.
-    Q_INVOKABLE void startFileDrag(QQuickItem *item, const QStringList &paths, const QPointF &grabPoint);
+    // Starts a system drag of `paths` with a picture of `item`. The picture
+    // sits exactly over the item, so it stays under the pointer where the
+    // user grabbed it and slides back onto the item if the drop is refused.
+    // Returns at once; several drags may be in flight.
+    Q_INVOKABLE void startFileDrag(QQuickItem *item, const QStringList &paths);
+    // True from the start of a drag until the mouse button is released.
     bool isDragging() const { return m_dragging; }
+    // True when `paths` is what this app is dragging right now.
+    Q_INVOKABLE bool isOwnDrag(const QStringList &paths) const;
+    Q_INVOKABLE bool optionKeyHeld() const;
 
-    // Mime type that marks a drag started by this app.
-    Q_INVOKABLE QString internalDragFormat() const;
     Q_INVOKABLE QStringList localPaths(const QList<QUrl> &urls) const;
 
 signals:
@@ -48,9 +50,10 @@ signals:
 private:
     void setDragging(bool dragging);
 
-    bool m_dragging = false;   // the button is still held: drives the visual feedback
-    bool m_dragRunning = false; // the system drag session has not returned yet
-    // The session returns only after the slide-back animation, well after the
+    bool m_dragging = false; // the button is still held: drives the visual feedback
+    int m_sessions = 0;      // native drag sessions that have not ended yet
+    QStringList m_dragPaths; // what the latest session carries
+    // A session ends only after its slide-back animation, well after the
     // release; this timer notices the release itself.
     QTimer m_releasePoll;
     QSharedPointer<QQuickItemGrabResult> m_dragGrab; // alive only until the drag starts
