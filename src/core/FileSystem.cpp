@@ -13,6 +13,20 @@ bool exists(const QString &path)
     return info.exists() || info.isSymLink();
 }
 
+QStringList normalized(const QStringList &paths)
+{
+    QStringList result;
+    for (const QString &path : paths) {
+        if (!QDir::isAbsolutePath(path))
+            continue;
+        const QString clean = QDir::cleanPath(path);
+        if (QFileInfo(clean).fileName().isEmpty() || result.contains(clean))
+            continue;
+        result.append(clean);
+    }
+    return result;
+}
+
 QString uniqueSibling(const QString &path)
 {
     const QFileInfo info(path);

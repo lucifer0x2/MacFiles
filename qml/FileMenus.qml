@@ -1,63 +1,54 @@
 import QtQml
-import Qt.labs.platform as Platform
 import Nautilus
 import Nautilus.Native
 
 // Context menus of the file view: one for the selection, one for empty space.
-// Icons are Adwaita symbolics shown as template images, so macOS tints them.
+// They are shown by a PopoverMenu; (x, y) is where the pointer was, in the
+// popover's coordinates.
 QtObject {
     id: root
 
     required property FileActions actions
+    required property PopoverMenu popover
 
-    function openForSelection() { itemMenu.open() }
-    function openForBackground() { backgroundMenu.open() }
+    readonly property var separator: ({ separator: true })
 
-    readonly property bool singleFolder: actions.count === 1 && Folder.isDirAt(actions.selectedRows[0])
-
-    component Entry: Platform.MenuItem {
-        property string glyph
-        icon.source: glyph ? "qrc:/icons/" + glyph + "-symbolic.svg" : ""
-        icon.mask: true
+    function entry(text, icon, run, enabled) {
+        return { text: text, icon: icon + "-symbolic", run: run, enabled: enabled !== false, separator: false }
     }
 
-    property Platform.Menu itemMenu: Platform.Menu {
-        Entry { text: qsTr("Open"); glyph: "document-open"; onTriggered: root.actions.openSelection() }
-        Platform.MenuSeparator {}
-        Entry { text: qsTr("Cut"); glyph: "edit-cut"; onTriggered: root.actions.cut() }
-        Entry { text: qsTr("Copy"); glyph: "edit-copy"; onTriggered: root.actions.copy() }
-        Entry {
-            text: qsTr("Paste Into Folder")
-            glyph: "edit-paste"
-            visible: root.singleFolder
-            enabled: Clipboard.canPaste
-            onTriggered: root.actions.pasteInto(root.actions.selectedPaths[0])
+    function openForSelection(x, y) {
+        const actions = root.actions
+        const single = actions.count === 1
+        const items = [
+            entry(qsTr("Open"), "document-open", () => actions.openSelection()),
+            separator,
+            entry(qsTr("Cut"), "edit-cut", () => actions.cut()),
+            entry(qsTr("Copy"), "edit-copy", () => actions.copy()),
+        ]
+        if (single && Folder.isDirAt(actions.selectedRows[0])) {
+            const folder = actions.selectedPaths[0]
+            items.push(entry(qsTr("Paste Into Folder"), "edit-paste", () => actions.pasteInto(folder), Clipboard.canPaste))
         }
-        Platform.MenuSeparator {}
-        Entry {
-            text: qsTr("Rename…")
-            glyph: "document-edit"
-            enabled: root.actions.count === 1
-            onTriggered: root.actions.rename()
-        }
-        Entry { text: qsTr("Move to Trash"); glyph: "user-trash"; onTriggered: root.actions.trash() }
-        Platform.MenuSeparator {}
-        Entry { text: qsTr("Copy Location"); glyph: "go-jump"; onTriggered: root.actions.copyLocation() }
-        Entry { text: qsTr("Show in Finder"); glyph: "system-file-manager"; onTriggered: root.actions.showInFinder() }
+        items.push(separator,
+                   entry(qsTr("Rename…"), "document-edit", () => actions.rename(), single),
+                   entry(qsTr("Move to Trash"), "user-trash", () => actions.trash()),
+                   separator,
+                   entry(qsTr("Copy Location"), "go-jump", () => actions.copyLocation()),
+                   entry(qsTr("Show in Finder"), "system-file-manager", () => actions.showInFinder()))
+        popover.show(items, x, y)
     }
 
-    property Platform.Menu backgroundMenu: Platform.Menu {
-        Entry { text: qsTr("New Folder…"); glyph: "folder-new"; onTriggered: root.actions.newFolder() }
-        Platform.MenuSeparator {}
-        Entry {
-            text: qsTr("Paste")
-            glyph: "edit-paste"
-            enabled: Clipboard.canPaste
-            onTriggered: root.actions.paste()
-        }
-        Entry { text: qsTr("Select All"); glyph: "edit-select-all"; onTriggered: root.actions.selectAll() }
-        Platform.MenuSeparator {}
-        Entry { text: qsTr("Copy Location"); glyph: "go-jump"; onTriggered: root.actions.copyLocation() }
-        Entry { text: qsTr("Show in Finder"); glyph: "system-file-manager"; onTriggered: root.actions.showInFinder() }
+    function openForBackground(x, y) {
+        const actions = root.actions
+        popover.show([
+            entry(qsTr("New Folder…"), "folder-new", () => actions.newFolder()),
+            separator,
+            entry(qsTr("Paste"), "edit-paste", () => actions.paste(), Clipboard.canPaste),
+            entry(qsTr("Select All"), "edit-select-all", () => actions.selectAll()),
+            separator,
+            entry(qsTr("Copy Location"), "go-jump", () => actions.copyLocation()),
+            entry(qsTr("Show in Finder"), "system-file-manager", () => actions.showInFinder()),
+        ], x, y)
     }
 }

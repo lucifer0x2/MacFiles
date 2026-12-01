@@ -8,6 +8,7 @@ Rectangle {
     id: root
 
     required property FileActions actions
+    required property FileMenus menus
     property int anchorRow: -1 // where a Shift range starts
     property int cursorRow: -1 // the row keyboard navigation moves from
 
@@ -33,7 +34,7 @@ Rectangle {
         list.positionViewAtIndex(next, ListView.Contain)
     }
 
-    function handlePress(row, button, modifiers) {
+    function handlePress(row, button, modifiers, scenePosition) {
         list.forceActiveFocus()
         if (button === Qt.RightButton) {
             if (!actions.isSelected(row)) {
@@ -41,7 +42,7 @@ Rectangle {
                 anchorRow = row
             }
             cursorRow = row
-            menus.openForSelection()
+            menus.openForSelection(scenePosition.x, scenePosition.y)
             return
         }
         if ((modifiers & Qt.ShiftModifier) && anchorRow >= 0) {
@@ -84,11 +85,6 @@ Rectangle {
         list.contentY = Math.max(0, Math.min(limit, list.contentY + pixels))
     }
 
-    FileMenus {
-        id: menus
-        actions: root.actions
-    }
-
     // Drops on empty space land in the current folder.
     DropArea {
         anchors.fill: parent
@@ -107,7 +103,7 @@ Rectangle {
             root.anchorRow = -1
             root.cursorRow = -1
             if (button === Qt.RightButton)
-                menus.openForBackground()
+                menus.openForBackground(point.scenePosition.x, point.scenePosition.y)
         }
     }
 
@@ -170,7 +166,7 @@ Rectangle {
         delegate: FileRow {
             width: ListView.view.width
             selected: root.actions.selectedRows.includes(index)
-            onPressed: (row, button, modifiers) => root.handlePress(row, button, modifiers)
+            onPressed: (row, button, modifiers, scenePosition) => root.handlePress(row, button, modifiers, scenePosition)
             onActivated: row => {
                 root.actions.selectOnly(row)
                 root.actions.openSelection()

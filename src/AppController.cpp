@@ -9,11 +9,11 @@
 #include "platform/macos/Workspace.h"
 
 #include <QClipboard>
-#include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
 #include <QQuickWindow>
 #include <QDesktopServices>
+#include <QDir>
 #include <QGuiApplication>
 #include <QPointer>
 #include <QUrl>
@@ -22,8 +22,12 @@ AppController::AppController(QObject *parent) : QObject(parent)
 {
     m_releasePoll.setInterval(30);
     connect(&m_releasePoll, &QTimer::timeout, this, [this] {
-        if (!platform::isPrimaryButtonDown())
-            setDragging(false);
+        if (platform::isPrimaryButtonDown())
+            return;
+        // AppKit swallowed the mouse-up; pass it on so Qt knows the button is free.
+        if (m_dragging)
+            platform::finishFileDragPress(m_dragWindow);
+        setDragging(false);
     });
 }
 
@@ -46,6 +50,7 @@ QVariantList AppController::places() const
 
 double AppController::setupMainWindow(QWindow *window)
 {
+    platform::prepareFileDrags();
     return platform::installUnifiedTitleBar(window);
 }
 
@@ -73,8 +78,10 @@ QStringList AppController::localPaths(const QList<QUrl> &urls) const
 {
     QStringList paths;
     for (const QUrl &url : urls) {
+        // Folder URLs end in "/"; without cleaning, "/a/b/" would not equal
+        // "/a/b" and its file name would be empty.
         if (url.isLocalFile())
-            paths.append(url.toLocalFile());
+            paths.append(QDir::cleanPath(url.toLocalFile()));
     }
     return paths;
 }
@@ -110,14 +117,7 @@ void AppController::startFileDrag(QQuickItem *item, const QStringList &paths)
             return;
         ++m_sessions;
         m_dragPaths = paths;
+        m_dragWindow = window;
         setDragging(true);
-
-        // AppKit now owns the mouse and Qt will never see the button go up.
-        // Tell the window it was released, away from any item, so the Qt Quick
-        // pointer handlers let go without treating it as a click.
-        const QPointF nowhere(-10000, -10000);
-        QMouseEvent release(QEvent::MouseButtonRelease, nowhere, window->mapToGlobal(nowhere), Qt::LeftButton,
-                            Qt::NoButton, QGuiApplication::queryKeyboardModifiers());
-        QCoreApplication::sendEvent(window, &release);
     });
 }

@@ -100,7 +100,7 @@ QStringList FileOperations::conflicts(const QStringList &sources, const QString 
 {
     QStringList names;
     const QString destination = QDir::cleanPath(directory);
-    for (const QString &source : sources) {
+    for (const QString &source : fs::normalized(sources)) {
         const QFileInfo info(source);
         if (QDir::cleanPath(info.absolutePath()) == destination)
             continue;
@@ -116,7 +116,7 @@ QList<FileOperations::Step> FileOperations::planTransfer(Step::Kind kind, const 
 {
     QList<Step> plan;
     const QString destination = QDir::cleanPath(directory);
-    for (const QString &source : sources) {
+    for (const QString &source : fs::normalized(sources)) {
         const QFileInfo info(source);
         if (!fs::exists(source)) {
             errors->append(QStringLiteral("\"%1\" no longer exists.").arg(info.fileName()));
@@ -167,7 +167,7 @@ void FileOperations::move(const QStringList &sources, const QString &directory, 
 void FileOperations::trash(const QStringList &paths)
 {
     QList<Step> plan;
-    for (const QString &path : paths)
+    for (const QString &path : fs::normalized(paths))
         plan.append({Step::Trash, path, {}});
     start(QStringLiteral("Move to Trash"), QStringLiteral("%1 moved to Trash").arg(describe(paths)), plan,
           Stack::Undo, true);

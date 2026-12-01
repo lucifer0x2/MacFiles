@@ -1,11 +1,18 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 // Small file-system helpers shared by the file operations.
 namespace core::fs {
 
 bool exists(const QString &path); // true for dangling symlinks too
+
+// Absolute, cleaned paths without a trailing slash; empty, relative and root
+// entries are dropped, and so are duplicates. Callers hand over what the
+// clipboard or a drop gave them; "/a/b/" must mean the item "b", never the
+// contents of "b" or an item with an empty name.
+QStringList normalized(const QStringList &paths);
 
 // "report.txt" -> "report (copy).txt", then "report (copy 2).txt", ...
 QString uniqueSibling(const QString &path);

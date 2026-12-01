@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QPointF>
+#include <QPointer>
 #include <QSharedPointer>
 #include <QTimer>
 #include <QStringList>
@@ -10,7 +11,7 @@
 
 class QQuickItem;
 class QQuickItemGrabResult;
-class QWindow;
+#include <QWindow>
 
 // The few app-level actions QML needs that are neither a model nor a theme.
 class AppController : public QObject
@@ -53,6 +54,7 @@ private:
     bool m_dragging = false; // the button is still held: drives the visual feedback
     int m_sessions = 0;      // native drag sessions that have not ended yet
     QStringList m_dragPaths; // what the latest session carries
+    QPointer<QWindow> m_dragWindow;
     // A session ends only after its slide-back animation, well after the
     // release; this timer notices the release itself.
     QTimer m_releasePoll;

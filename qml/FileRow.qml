@@ -15,7 +15,7 @@ Rectangle {
     required property string filePath
 
     property bool selected: false
-    signal pressed(int index, int button, int modifiers)
+    signal pressed(int index, int button, int modifiers, point scenePosition)
     signal activated(int index)
     signal dragRequested(int index, Item item)
     signal dropReceived(string directory, var drop)
@@ -36,7 +36,7 @@ Rectangle {
     Accessible.role: Accessible.ListItem
     Accessible.name: name
     Accessible.selected: selected
-    Accessible.onPressAction: row.pressed(row.index, Qt.LeftButton, Qt.NoModifier)
+    Accessible.onPressAction: row.pressed(row.index, Qt.LeftButton, Qt.NoModifier, Qt.point(0, 0))
 
     StateLayer { hovered: (hover.hovered || dropArea.containsDrag) && !row.selected }
 
@@ -97,7 +97,7 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
         // Modifiers live on the handler's point; the event point has none.
-        onTapped: (point, button) => row.pressed(row.index, button, tap.point.modifiers)
+        onTapped: (point, button) => row.pressed(row.index, button, tap.point.modifiers, point.scenePosition)
         onDoubleTapped: (point, button) => { if (button === Qt.LeftButton) row.activated(row.index) }
     }
     DragHandler {

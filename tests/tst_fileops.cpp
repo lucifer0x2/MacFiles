@@ -159,6 +159,33 @@ private slots:
         QCOMPARE(read("dst/file.txt"), QByteArray("old"));
     }
 
+    // Drag and drop hands over folder paths with a trailing slash. They must
+    // name the folder itself: no bogus conflict, and Replace must never aim
+    // at the destination folder.
+    void trailingSlashNamesTheFolderItself()
+    {
+        write("home/folder/file.txt", "1");
+        write("home/note.txt", "2");
+        QDir().mkpath(path("dst"));
+        const QStringList sources{path("home/folder") + "/", path("home/note.txt")};
+        QCOMPARE(core::fs::normalized(sources), (QStringList{path("home/folder"), path("home/note.txt")}));
+        QCOMPARE(core::fs::normalized({"", "relative/x", "/"}), QStringList{});
+
+        QCOMPARE(m_ops->conflicts(sources, path("home")), QStringList{});
+        QCOMPARE(m_ops->conflicts(sources, path("dst")), QStringList{});
+
+        m_ops->move(sources, path("home"), FileOperations::Replace); // same folder: nothing to do
+        wait();
+        QCOMPARE(read("home/folder/file.txt"), QByteArray("1"));
+        QVERIFY(QDir(path("trash")).isEmpty());
+
+        m_ops->move(sources, path("dst"), FileOperations::Replace);
+        wait();
+        QCOMPARE(read("dst/folder/file.txt"), QByteArray("1"));
+        QCOMPARE(read("dst/note.txt"), QByteArray("2"));
+        QVERIFY(QDir(path("trash")).isEmpty());
+    }
+
     void moveAndUndo()
     {
         write("src/file.txt", "1");

@@ -189,6 +189,31 @@ private slots:
         QVERIFY(image.pixelColor(399, 79).alpha() < 255); // translucent
     }
 
+    void rightClickSelectsTheRowAndOpensTheMenu()
+    {
+        QObject *menu = m_window->findChild<QObject *>("contextMenu");
+        QVERIFY(menu);
+        click(rowPoint(1));
+        QTest::mouseClick(m_window, Qt::RightButton, Qt::NoModifier, rowPoint(3));
+        QCOMPARE(selection(), QList<int>{3});
+        QCOMPARE(menu->property("open").toBool(), true);
+        QVERIFY(menu->property("entries").toList().size() >= 8);
+
+        // A press outside closes it without acting on what is underneath.
+        QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier, rowPoint(1));
+        QCOMPARE(menu->property("open").toBool(), false);
+        QCOMPARE(selection(), QList<int>{3});
+        QTRY_VERIFY(m_list->isEnabled()); // the view is back once the menu has faded out
+
+        // Keyboard: open on the folder row, go down to "Open" and choose it.
+        QTest::mouseClick(m_window, Qt::RightButton, Qt::NoModifier, rowPoint(0));
+        QCOMPARE(menu->property("open").toBool(), true);
+        QTest::keyClick(m_window, Qt::Key_Down);
+        QTest::keyClick(m_window, Qt::Key_Return);
+        QCOMPARE(menu->property("open").toBool(), false);
+        QTRY_COMPARE(m_folder.path(), m_dir.filePath("home/sub"));
+    }
+
     // The list must not wait for the file-system watcher after an operation.
     void listUpdatesAsSoonAsAnOperationEnds()
     {

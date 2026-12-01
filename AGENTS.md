@@ -30,6 +30,8 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Icons are unmodified upstream GNOME files (`assets/icons`); do not redraw or edit them. Take a missing icon from adwaita-icon-theme or Nautilus and record it in `assets/icons/README.md`.
 - File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`).
 - File drags use the native session in `src/platform/macos/FileDrag.mm`. Do not go back to `QDrag` or the QML `Drag` type: both block the next drag for seconds and cannot size the image for Retina (see `docs/ARCHITECTURE.md`).
+- Paths from drops or the clipboard go through `core::fs::normalized` before any file operation. A trailing slash once made a drop treat the destination folder itself as a conflict.
+- New overlays (dialogs, menus) must be added to `overlayUp` in `qml/Main.qml`; an item on top does not stop pointer handlers underneath.
 - Hover, press and selection feedback appears instantly; only fade-outs are animated (`qml/components/StateLayer.qml`). Do not put a `Behavior` on a control's own state color.
 - Theme file format changes are compatibility changes: bump `formatVersion`, keep reading the old version, update `docs/THEMES.md` and the tests.
 - macOS conventions win in three places: native window buttons on the left, the system menu bar, and keyboard shortcuts/scrolling. Everything else follows Nautilus.
@@ -57,8 +59,8 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 ## Current status — 2026-12-01
 
 - Project started: C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS. The product name is provisional ("Nautilus" is upstream's name).
-- Done: app shell, theme system with user themes, upstream icons, file operations with undo/redo, selection (click, Cmd, Shift, keys, rubber band), drag and drop, context menus with icons, offscreen UI tests.
-- Next, in order: `docs/ROADMAP.md` group 3 (views). Not yet seen in the running app: a real drag between windows or to Finder, and the menu icons.
+- Done: app shell, themes with user themes, upstream icons, file operations with undo/redo, selection (click, Cmd, Shift, keys, rubber band), native drag and drop, themed context menu with icons, offscreen UI tests.
+- Next, in order: `docs/ROADMAP.md` group 3 (views). Open: drag picture shows only the grabbed row for a multi-selection; no auto-scroll while dragging.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 
 ## References

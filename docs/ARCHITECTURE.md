@@ -51,12 +51,23 @@ Finder. The drag is a native AppKit session (`platform::beginFileDrag`), not a `
 `QDrag::exec` returns only after the slide-back animation of a refused drop, and until then no
 new drag can start. A native session returns at once and several may be in flight. Its picture is
 laid exactly over the dragged row, so it stays where the row was grabbed and slides back onto it.
-Qt never sees the mouse button go up during such a session; `AppController` sends the window a
-release event far outside any item so the pointer handlers let go, and polls AppKit for the real
-release to end the dimming of the dragged rows.
+AppKit wants the real event of the press, so a local event monitor keeps the latest one. AppKit
+also swallows the mouse-up of a drag: `AppController` polls for the release and passes a mouse-up
+on to Qt's view (`finishFileDragPress`). Without it Qt goes on believing the left button is held
+and takes the next right-click for a drag.
 Drops land on folder rows, sidebar places or the empty space of the view. Inside the app
 a drop moves, or copies with Option held; a drop from another app always copies. The list view
 does not flick with the mouse, because a drag there selects (rubber band) or moves files.
+
+## Overlays
+
+Dialogs (`DialogCard`) and the context menu (`PopoverMenu`) are drawn by the app inside the
+window, themed like everything else; native menus opened through Qt show no icons. Pointer
+handlers of items underneath still receive presses through an overlay item, so `Main.qml`
+disables the sidebar, header and file view while an overlay is visible.
+
+Paths that arrive from outside (drops, clipboard) are cleaned before use: folder URLs end in a
+slash, and `core::fs::normalized` makes sure such a path names the folder itself.
 
 ## Theming
 

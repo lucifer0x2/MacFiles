@@ -43,3 +43,10 @@
 - Result: in the running app, a refused drop followed at once by a second drag onto a folder moved the file (checked on disk).
 - Note: `open build/Nautilus.app` reactivates an instance that is already running; a rebuilt binary needs the old instance quit first, or `open -n`.
 - Open: the drag picture and its slide-back were not seen in flight by an agent.
+
+### Phantom drop after a drag, themed context menu — 2026-12-01
+
+- Fixed: after a native drag Qt's view kept the left button as held; the next right-click became a rubber band over every row plus a second drag that dropped at once. The swallowed mouse-up is now passed on, and a drag does not start without a held button.
+- Fixed: dropped folder paths ended in a slash, so the drop was not recognized as the app's own and every folder counted as a conflict with the destination. Paths are normalized in the UI layer and again in `core`.
+- Decision: the context menu is a themed `PopoverMenu`; native menus opened through Qt.labs.platform show no icons on macOS.
+- Result: in the running app, four drags in quick succession behaved (two refused, two moved, checked on disk) and a right-click right after a drag selected one row and opened the menu with icons.

@@ -21,6 +21,11 @@ Window {
     property real nativeHeaderHeight: 0
     readonly property real headerHeight: Math.max(Theme.headerHeight, nativeHeaderHeight)
 
+    // A dialog or menu is up (or still fading out). Pointer handlers of items
+    // underneath would otherwise still see presses through the overlay, so the
+    // views are switched off for that time.
+    readonly property bool overlayUp: nameDialog.visible || conflictDialog.visible || contextMenu.visible
+
     Component.onCompleted: nativeHeaderHeight = App.setupMainWindow(window)
 
     FileActions {
@@ -39,7 +44,7 @@ Window {
 
     AppMenuBar {
         actions: fileActions
-        blocked: nameDialog.open || conflictDialog.open || window.activeFocusItem instanceof TextInput
+        blocked: nameDialog.open || conflictDialog.open || contextMenu.open || window.activeFocusItem instanceof TextInput
         onSettingsRequested: { settings.show(); settings.raise(); settings.requestActivate() }
         onSearchRequested: window.searchActive = !window.searchActive
     }
@@ -50,6 +55,7 @@ Window {
 
         Sidebar {
             id: sidebar
+            enabled: !window.overlayUp
             width: Theme.sidebarWidth
             height: parent.height
             headerHeight: window.headerHeight
@@ -62,6 +68,7 @@ Window {
 
         ContentHeader {
             id: header
+            enabled: !window.overlayUp
             anchors.left: sidebar.right
             anchors.right: parent.right
             height: window.headerHeight
@@ -74,12 +81,27 @@ Window {
         FileList {
             id: fileList
             objectName: "fileList"
+            enabled: !window.overlayUp
             actions: fileActions
+            menus: fileMenus
             anchors.left: sidebar.right
             anchors.right: parent.right
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
         }
+    }
+
+    PopoverMenu {
+        id: contextMenu
+        objectName: "contextMenu"
+        parent: content
+        onOpenChanged: if (!open) fileList.takeFocus()
+    }
+
+    FileMenus {
+        id: fileMenus
+        actions: fileActions
+        popover: contextMenu
     }
 
     Toast {
