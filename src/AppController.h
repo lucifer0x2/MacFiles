@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QSharedPointer>
+#include <QTimer>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
@@ -19,7 +20,7 @@ class AppController : public QObject
     Q_PROPERTY(bool dragging READ isDragging NOTIFY draggingChanged)
 
 public:
-    using QObject::QObject;
+    explicit AppController(QObject *parent = nullptr);
 
     QVariantList places() const;
 
@@ -33,6 +34,7 @@ public:
     // Starts a system drag of `paths`. The drag image is a picture of `item`,
     // held at `grabPoint` (item coordinates): it stays under the pointer where
     // the user grabbed it, and slides back onto the item if the drop is refused.
+    // `dragging` is true from the start of the drag until the button is released.
     Q_INVOKABLE void startFileDrag(QQuickItem *item, const QStringList &paths, const QPointF &grabPoint);
     bool isDragging() const { return m_dragging; }
 
@@ -44,6 +46,12 @@ signals:
     void draggingChanged();
 
 private:
-    bool m_dragging = false;
+    void setDragging(bool dragging);
+
+    bool m_dragging = false;   // the button is still held: drives the visual feedback
+    bool m_dragRunning = false; // the system drag session has not returned yet
+    // The session returns only after the slide-back animation, well after the
+    // release; this timer notices the release itself.
+    QTimer m_releasePoll;
     QSharedPointer<QQuickItemGrabResult> m_dragGrab; // alive only until the drag starts
 };

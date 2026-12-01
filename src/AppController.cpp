@@ -3,6 +3,7 @@
 #include "DragImage.h"
 
 #include "core/Places.h"
+#include "platform/macos/Pointer.h"
 #include "platform/macos/WindowChrome.h"
 #include "platform/macos/Workspace.h"
 
@@ -15,6 +16,27 @@
 #include <QGuiApplication>
 #include <QPointer>
 #include <QUrl>
+
+AppController::AppController(QObject *parent) : QObject(parent)
+{
+    m_releasePoll.setInterval(30);
+    connect(&m_releasePoll, &QTimer::timeout, this, [this] {
+        if (!platform::isPrimaryButtonDown())
+            setDragging(false);
+    });
+}
+
+void AppController::setDragging(bool dragging)
+{
+    if (dragging)
+        m_releasePoll.start();
+    else
+        m_releasePoll.stop();
+    if (dragging == m_dragging)
+        return;
+    m_dragging = dragging;
+    emit draggingChanged();
+}
 
 QVariantList AppController::places() const
 {
@@ -63,7 +85,7 @@ QString AppController::internalDragFormat() const
 
 void AppController::startFileDrag(QQuickItem *item, const QStringList &paths, const QPointF &grabPoint)
 {
-    if (!item || paths.isEmpty() || m_dragging || m_dragGrab)
+    if (!item || paths.isEmpty() || m_dragRunning || m_dragGrab)
         return;
     m_dragGrab = item->grabToImage();
     if (!m_dragGrab)
@@ -88,10 +110,10 @@ void AppController::startFileDrag(QQuickItem *item, const QStringList &paths, co
         drag->setPixmap(pixmap);
         drag->setHotSpot(grabPoint.toPoint());
 
-        m_dragging = true;
-        emit draggingChanged();
+        m_dragRunning = true;
+        setDragging(true);
         drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::MoveAction);
-        m_dragging = false;
-        emit draggingChanged();
+        m_dragRunning = false;
+        setDragging(false);
     });
 }

@@ -33,10 +33,12 @@ qt_add_resources(nautilus_theme "builtin_themes" PREFIX "/" FILES
 # --- platform: the only AppKit user ------------------------------------------
 add_library(nautilus_platform STATIC
     src/platform/macos/WindowChrome.mm src/platform/macos/WindowChrome.h
-    src/platform/macos/Workspace.mm src/platform/macos/Workspace.h)
+    src/platform/macos/Workspace.mm src/platform/macos/Workspace.h
+    src/platform/macos/Pointer.mm src/platform/macos/Pointer.h)
 target_include_directories(nautilus_platform PUBLIC src)
 target_link_libraries(nautilus_platform PUBLIC Qt6::Gui "-framework AppKit")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
+    src/platform/macos/Pointer.mm
     PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests

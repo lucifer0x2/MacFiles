@@ -31,3 +31,8 @@
 
 - Fixed: the drag picture was painted through the grab's own pixel ratio and filled a quarter of the image. `makeDragPixmap` now copies pixel for pixel; `tst_ui` checks size and coverage.
 - Fixed: the rubber band also appeared when a drag started on a row, and a dragged folder highlighted itself as a drop target.
+
+### Dragged row stayed dim after release — 2026-12-01
+
+- Fixed: `App.dragging` followed the drag session, which returns only after the slide-back animation. It now ends when the mouse button is released (polled through AppKit during the drag).
+- Open: a new drag cannot start until the previous session has returned; not seen in the running app by an agent.
