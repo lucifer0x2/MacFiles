@@ -34,7 +34,7 @@ my @checks = (
    qr/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_-]{20,}|\bxox[abpr]-[A-Za-z0-9-]{10,}/],
 );
 my $email = qr/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
-my $allowed = qr/@(?:[0-9]x\.|(?:[A-Za-z0-9-]+\.)*example\.[A-Za-z.]+$|[A-Za-z0-9.-]+\.(?:invalid|test|example|localhost)$|latofonts\.com$)/;
+my $allowed = qr/@(?:[0-9]x\.|(?:[A-Za-z0-9-]+\.)*example\.[A-Za-z.]+$|[A-Za-z0-9.-]+\.(?:invalid|test|example|localhost)$|latofonts\.com$|typeof\.net$)/;
 if (open my $p, "<:encoding(UTF-8)", ".private-patterns") {
   my @own = grep { !/^\s*(?:#|$)/ } map { s/\s+$//r } <$p>;
   push @checks, ["Private name listed in .private-patterns", qr/(?i:@{[join "|", map { "(?:$_)" } @own]})/] if @own;
