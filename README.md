@@ -125,9 +125,35 @@ and `gtk-dark.css` or a dark `@media` block adds a "… Dark" one. A card lists 
 were imported, made from others, or dropped. Themes that set their colors directly in widget
 rules rather than with `@define-color` import only partly.
 
-Freedesktop icon themes (a folder with an `index.theme`, such as those packaged for Linux
-desktops) copied into `~/.macfiles/icons/` appear under **Settings ▸ Icons**; **View ▸ Reload
-Themes** picks up new ones. Icons a theme lacks come from Adwaita.
+### Icon themes
+
+Freedesktop icon themes, such as those packaged for Linux desktops, work as they are. An icon
+theme is a folder with an `index.theme` file next to its icon folders (`scalable`, `16`, `24`,
+`symbolic` and so on). Unpacked downloads nest it differently: the folder you need may be the
+unpacked folder itself (`~/Downloads/Tela-blue`) or one inside it
+(`~/Downloads/Tela-blue/Tela-blue`), and some downloads hold several variants side by side.
+Find it by its `index.theme`:
+
+```bash
+find ~/Downloads/Tela-blue -maxdepth 3 -name index.theme
+```
+
+Copy the folder that holds the `index.theme` you want into `~/.macfiles/icons/`, under any
+folder name:
+
+```bash
+mkdir -p ~/.macfiles/icons
+```
+
+```bash
+cp -R ~/Downloads/Tela-blue/Tela-blue ~/.macfiles/icons/tela
+```
+
+Then pick it in **Settings ▸ Icons** (use **View ▸ Reload Themes** if MacFiles was already
+open). The picker shows the `Name=` from `index.theme`; edit that line in the copy to rename the
+theme. Icons a theme lacks come from the themes in its `Inherits=` line that are installed, and
+then from the bundled Adwaita icons. A variant (for example `Tela-blue-dark`) usually inherits
+from its base theme, so copy the base too, keeping its folder name.
 
 ## Roadmap
 
