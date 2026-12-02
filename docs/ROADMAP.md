@@ -12,12 +12,12 @@ history and the docs, not here.
 | 4 | Navigation | Clickable path bar and typed locations, tabs, multiple windows, Recent, Starred, Trash, volumes and network, bookmarks | In progress. Done: clickable path bar, typed locations, Trash (browse, restore of own items, empty), File System, volumes with eject, bookmarks. Left: tabs, multiple windows, Recent, Starred, network |
 | 5 | Search | Upstream's search design (query, hit ranking, current-folder and recursive providers): recursive search, filters by date and type. No Spotlight. | In progress. Done: recursive search with fd as the walker, accent-insensitive matching with word-start ranking, upstream relevance, type and period filters, folder under each hit in the list view. Left: custom date range, a Stop button on the searching bar, sorting hits by a column, a faster walker of our own |
 | 6 | Other | Properties window, compress/extract, batch rename | In progress: Properties shows type, size, contents, parent folder, dates and access; changing permissions and volume usage are left |
-| 7 | macOS adaptation | Bundles (`.app` and other packages) show their own icon, open on double-click, and offer "Show Package Contents" in the context menu; further Finder conventions found along the way | Not started |
-| 8 | Polish | Adwaita Sans font, translations, app icon, signed `.app` packaging | Not started |
-| 9 | Folder access | Builds signed with a stable identity so macOS keeps granted folder access; Full Disk Access asked once, with a check and a guide page | Not started |
+| 7 | macOS adaptation | Bundles (`.app` and other packages) show their own icon, open on double-click, and offer "Show Contents" in the context menu; further Finder conventions found along the way | Done: packages show their own icon, open with the default app, "Show Contents", Finder kind in Properties. Left: dropping files onto an app, other Finder conventions listed in the note |
+| 8 | Polish | Adwaita Sans font, app icon, signed `.app` packaging; translations dropped (user, 2026-12-02) | Done: Adwaita Sans, Nautilus app icon, signed `.app` and disk image (`package_app`) with licence notices. Left: notarization, which needs an Apple Developer ID |
+| 9 | Folder access | Builds signed with a stable identity so macOS keeps granted folder access; Full Disk Access asked once, with a check and a guide page | Done: every build signed with one identity (`MACFILES_SIGN_IDENTITY`, local self-signed by default); Full Disk Access check with a guide at start and in Settings |
 | 10 | Open With and Terminal | Open With list and chooser, "always open with" (default app per type), Open in Terminal with a chosen terminal app, a Settings page for both | Not started |
 | 11 | Preview | Space bar preview inside the window: fast stepping through large image batches, video and audio, PDF, text; Quick Look for everything else | Not started |
-| 12 | Theming | Import GNOME (libadwaita) color themes, freedesktop icon themes, an icon theme picker next to the color theme; colors and icons only, no GTK CSS (user, 2026-12-02) | Not started |
+| 12 | Theming | Import GNOME (libadwaita) color themes, freedesktop icon themes, an icon theme picker next to the color theme; colors and icons only, no GTK CSS (user, 2026-12-02) | Done: GNOME color theme import, freedesktop icon themes with Adwaita fallback, icon theme picker, theme format 2 (`iconTheme`). Left: theme archives, `.symbolic.png`/XPM icons, GTK shortened-name fallback |
 | 13 | Liquid Glass | macOS 26+ glass material for the sidebar and header bar, switched on and off in Settings | Not started; needs a spike first |
 
 ## Notes per group
@@ -39,8 +39,9 @@ history and the docs, not here.
   name, so cancelling only removes that. A Cancel button on the progress bar.
 - **8** Adwaita Sans 51.0 is bundled and is the app's default font; the app icon is upstream
   Nautilus's, converted by `scripts/make-app-icon.sh`; `package_app` makes a signed,
-  self-contained app and disk image. Left: translations; notarization needs an Apple Developer
-  ID (README, Signing).
+  self-contained app and disk image with the licence notices of bundled assets. Translations
+  were dropped (user, 2026-12-02). Left: notarization needs an Apple Developer ID (README,
+  Signing).
 - **9** (feasibility: high, small; can go before 4–8). The repeated prompts for Desktop,
   Documents, Downloads and volumes are macOS's Files and Folders protection. Grants belong to
   the app's code signature; a build signed ad hoc is a new app every time and loses

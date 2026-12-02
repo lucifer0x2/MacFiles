@@ -183,3 +183,11 @@
 - Decision (user): the product is now MacFiles; repository `github.com/lucifer0x2/MacFiles`.
 - Result: bundle, executable, QML module (`MacFiles`), libraries (`macfiles_*`), bundle id, settings (`MACFILES_SETTINGS`, `~/.macfiles/themes`) and docs renamed; references to upstream Nautilus and upstream icon names kept. On first start MacFiles copies the old app's settings and user themes once (`src/main.cpp`). New README with screenshots of made-up files (`docs/images/`).
 - Open: the Settings window's title bar stays light in a dark theme; the "Automatic" card's dark half blends into a dark card.
+
+### Roadmap groups 7, 8, 9, 12 — 2026-12-02
+
+- Assignment (user): subagents build groups 7, 8+9 and 12 in parallel worktrees; the main session only checks, merges into `feat/roadmap-7-8-9-12` (not `main`, not pushed) and has a Qt-skills review run at the end.
+- Decisions (user): the package menu item is "Show Contents"; translations dropped entirely; `typeof.net` allowed in `check-public-content.sh` for the Adwaita fonts licence; non-English test fixtures removed (CONTRIBUTING: English only); a test file name changed from a private product name to `walk_`.
+- Result: 7 packages as single items (`core::setPackageKindFunction`, UTType); 8 Adwaita Sans 51.0, Nautilus app icon (`scripts/make-app-icon.sh`), `MACFILES_SIGN_IDENTITY` + `sign_app`, `package_app` dmg with licence notices; 9 `DiskAccess` with a Full Disk Access guide; 12 GNOME CSS import, freedesktop icon themes in `~/.macfiles/icons`, icon picker, theme format 2. Each checked by its subagent in a test instance, light and dark.
+- Checked (main session): `cmake --build build && ctest --test-dir build`, 15/15 passed on the merged branch.
+- Open: notarization; drop onto apps; icon theme archives, `.symbolic.png`/XPM, shortened-name fallback; on macOS 26 the system puts the Nautilus icon on a grey tile. A stale `build/` from the old name broke QML after the Qt 6.12.1 upgrade; a fresh build directory avoids it.
