@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Flat icon button as used in a GNOME header bar.
 Rectangle {
@@ -9,6 +9,7 @@ Rectangle {
     property bool checked: false
     property color foreground: Theme.headerbarFg
     property string accessibleName
+    readonly property bool pressed: tap.pressed
     signal clicked()
 
     implicitWidth: 34

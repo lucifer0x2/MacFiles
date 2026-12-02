@@ -2,6 +2,7 @@
 
 #include <QSettings>
 
+#include <algorithm>
 #include <array>
 
 namespace {
@@ -21,17 +22,17 @@ ViewSettings::ViewSettings(QSettings *settings, QObject *parent) : QObject(paren
     if (!m_settings)
         return;
     m_grid = m_settings->value("view/grid", true).toBool();
-    m_gridLevel = qBound(0, m_settings->value("view/gridZoom", kDefaultGridLevel).toInt(), int(kGridSizes.size()) - 1);
-    m_listLevel = qBound(0, m_settings->value("view/listZoom", kDefaultListLevel).toInt(), int(kListSizes.size()) - 1);
-    m_sortKey = qBound(0, m_settings->value("view/sortKey", 0).toInt(), kLastSortKey);
+    m_gridLevel = std::clamp(m_settings->value("view/gridZoom", kDefaultGridLevel).toInt(), 0, int(kGridSizes.size()) - 1);
+    m_listLevel = std::clamp(m_settings->value("view/listZoom", kDefaultListLevel).toInt(), 0, int(kListSizes.size()) - 1);
+    m_sortKey = std::clamp(m_settings->value("view/sortKey", 0).toInt(), 0, kLastSortKey);
     m_sortDescending = m_settings->value("view/sortDescending", false).toBool();
     m_showHidden = m_settings->value("view/showHidden", false).toBool();
-    m_sidebarWidth = qMax(0, m_settings->value("view/sidebarWidth", 0).toInt());
+    m_sidebarWidth = std::max(0, m_settings->value("view/sidebarWidth", 0).toInt());
 }
 
 void ViewSettings::setSidebarWidth(int width)
 {
-    width = qMax(0, width);
+    width = std::max(0, width);
     if (width == m_sidebarWidth)
         return;
     m_sidebarWidth = width;
@@ -96,7 +97,7 @@ void ViewSettings::setLevel(int level)
 
 void ViewSettings::setSort(int key, bool descending)
 {
-    key = qBound(0, key, kLastSortKey);
+    key = std::clamp(key, 0, kLastSortKey);
     if (key == m_sortKey && descending == m_sortDescending)
         return;
     m_sortKey = key;

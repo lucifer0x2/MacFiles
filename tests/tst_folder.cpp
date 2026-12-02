@@ -1,9 +1,13 @@
 // The folder listing: sort orders, hidden files and icons per file type.
+#include "core/FileIcons.h"
+#include "core/FolderEntry.h"
 #include "core/FolderModel.h"
 #include "core/ItemProperties.h"
 #include "core/Location.h"
+#include "core/Places.h"
 
 #include <QDateTime>
+#include <QMimeDatabase>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -19,6 +23,7 @@ class FolderTest : public QObject
 
     void write(const QString &name, int bytes = 0, int daysAgo = 0)
     {
+        QVERIFY(m_dir.isValid()); // or the path is relative: files would land in the current folder
         QFile file(m_dir.filePath(name));
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(name.endsWith(".bin") ? QByteArray(bytes, '\0') : QByteArray(bytes, 'x'));
@@ -50,6 +55,7 @@ class FolderTest : public QObject
 private slots:
     void initTestCase()
     {
+        QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath("zoo"));
         QVERIFY(QDir(m_dir.path()).mkpath("Attic"));
         write("file10.txt", 30, 3);
@@ -121,6 +127,71 @@ private slots:
         QVERIFY2(QFile::exists(QStringLiteral(SOURCE_DIR "/assets/icons/%1.svg").arg(icon)), qPrintable(icon));
     }
 
+    // Types are remembered per extension, but some names are matched as a
+    // whole or by a longer pattern: neither may decide the type of the other.
+    void typesDoNotDependOnWhichFileCameFirst()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QStringList names{"CMakeLists.txt", "a_assay.txt", "notes.txt", "backup.tar.bz2", "old.bz2"};
+        const QMimeDatabase database;
+        QHash<QString, QString> expected;
+        for (const QString &name : names) {
+            QFile file(dir.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x\n") == 2);
+            expected.insert(name, database.mimeTypeForFile(dir.filePath(name), QMimeDatabase::MatchExtension).name());
+        }
+        QVERIFY2(expected.value("a_assay.txt") != expected.value("notes.txt")
+                     || expected.value("CMakeLists.txt") != expected.value("notes.txt"),
+                 "the type database no longer tells these names apart: pick others");
+
+        for (const bool plainFirst : {false, true}) {
+            core::forgetFileTypes();
+            QStringList order = names;
+            if (plainFirst)
+                std::reverse(order.begin(), order.end());
+            for (const QString &name : std::as_const(order))
+                QCOMPARE(core::fileTypeOf(QFileInfo(dir.filePath(name))).name(), expected.value(name));
+        }
+    }
+
+    void sharedLibrariesAndScriptsHaveTheirOwnIcons()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        // The start of a little-endian 64-bit ELF shared object. Qt's type
+        // database knows ".so" only as "some bytes", so the content decides.
+        QByteArray library("\x7f" "ELF\x02\x01\x01", 7);
+        library.resize(64, '\0');
+        library[16] = 3; // a shared object
+        // Other names known only as "some bytes" are not read: listing them stays cheap.
+        const QList<QPair<QString, QByteArray>> files{{"libdemo.so", library},
+                                                      {"libdemo.so.1.2", library},
+                                                      {"firmware.bin", library},
+                                                      {"build.sh", "#!/bin/sh\necho hi\n"}};
+        for (const auto &[name, content] : files) {
+            QFile file(dir.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write(content) == content.size());
+        }
+        FolderModel folder;
+        folder.setPath(dir.path());
+        const auto icon = [&](const QString &name) {
+            return folder.data(folder.index(folder.rowOf(dir.filePath(name))), FolderModel::IconNameRole).toString();
+        };
+        QCOMPARE(icon("libdemo.so"), QString("application-x-sharedlib"));
+        QCOMPARE(icon("libdemo.so.1.2"), QString("application-x-sharedlib"));
+        QCOMPARE(core::fileTypeOf(QFileInfo(dir.filePath("firmware.bin"))).name(), QString("application/octet-stream"));
+        QCOMPARE(icon("build.sh"), QString("text-x-script"));
+
+        // By type name: "x-sh" is also part of these.
+        const QMimeDatabase database;
+        const QFileInfo info(dir.filePath("libdemo.so"));
+        QCOMPARE(core::iconNameFor(info, database.mimeTypeForName("application/x-sharedlib")),
+                 QString("application-x-sharedlib"));
+        QVERIFY(core::iconNameFor(info, database.mimeTypeForName("application/x-shockwave-flash")) != "text-x-script");
+        QCOMPARE(core::iconNameFor(info, database.mimeTypeForName("application/x-shellscript")), QString("text-x-script"));
+    }
+
     void onlyImagesHaveAThumbnail()
     {
         QVERIFY(role("Apple.png", FolderModel::ThumbnailRole).endsWith("/" + m_dir.filePath("Apple.png")));
@@ -160,6 +231,22 @@ private slots:
         m_folder.setShowHidden(false);
     }
 
+    // Places come from the home folder given, never from the logged-in user's.
+    void placesFollowTheGivenHomeFolder()
+    {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QVERIFY(QDir(home.path()).mkpath("Documents"));
+        QVERIFY(QDir(home.path()).mkpath("Pictures"));
+        QStringList names, paths;
+        for (const QVariant &place : core::standardPlaces(home.path())) {
+            names.append(place.toMap().value("name").toString());
+            paths.append(place.toMap().value("path").toString());
+        }
+        QCOMPARE(names, (QStringList{"Home", "Documents", "Pictures"}));
+        QCOMPARE(paths, (QStringList{QDir::cleanPath(home.path()), home.filePath("Documents"), home.filePath("Pictures")}));
+    }
+
     void typedLocationsResolveToFolders()
     {
         const QString root = QDir(m_dir.path()).absolutePath();
@@ -176,6 +263,7 @@ private slots:
     void propertiesDescribeFilesAndCountFolders()
     {
         QTemporaryDir dir;
+        QVERIFY(dir.isValid());
         QVERIFY(QDir(dir.path()).mkpath("box/inner"));
         const auto put = [&dir](const QString &name, int bytes) {
             QFile file(dir.filePath(name));

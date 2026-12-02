@@ -140,3 +140,46 @@
 - Result (user request): folders dropped on the sidebar's empty part become bookmarks, with a "New bookmark" row while they hover; bookmark rows are dragged to reorder, the held row following the pointer and the others sliding aside (user: the first version, which only swapped rows, was too plain). Covered by `tst_ui`.
 - Found: a sidebar row is given its place one frame after it is created; a test that presses at once misses it. This cost a long search for an app bug that was not there.
 - Checked in the running app: a bookmark dragged one place down ended there. Not seen by an agent: the motion itself, and a folder dragged from the view onto the sidebar (a synthetic drag starts the native drag session but its drop is not delivered); the user has to try both.
+
+### Search (roadmap group 5) — 2026-12-02
+
+- Research (user question): upstream's architecture and relevance are worth keeping; its matcher is plain substring with half-done accent folding (#2264) and its crawl is sequential. Alternatives compared: fzf/fzy/nucleo/frizbee scoring, getattrlistbulk/fts/parallel walkers, Everything-style indexes, Spotlight (still excluded).
+- Decision (user): walk with fd for now, fetched at build time from its GitHub release and shipped in the bundle; a walker of our own may replace it later. Names are matched in C++ (`NameMatcher`): accent and "đ" folding, word-start ranking.
+- Result: recursive search with upstream relevance, type and period filters (`qml/SearchFilters.qml`), the hit's folder under its name in the list view, "Searching…" bar, "No Results Found". Covered by the new `tst_search` and a `tst_ui` case.
+- Found: fd prints names as stored (NFD); Qt lists them as NFC, so fd's output goes through `QFile::decodeName`. Qt Quick maps AXPress on a check box to its toggle action. `MultiEffect` colorization drops the alpha of its color, so dim icons were drawn at full strength. AppKit draws nothing of GTK "grappa" SVGs, and upstream's current folder-search icon only draws in GTK.
+- Checked in the running app (synthetic home): hits by relevance with their folders, package contents skipped, filter popover and date drop-down (light); accent-insensitive hit, active filters, no-results page (dark).
+- Open: no Stop button or custom date range; column sorting is ignored while searching; speed on a large real tree not measured; the fd fetch needs network on the first build.
+
+### Search cancellation, large-folder speed — 2026-12-02
+
+- Confirmed (user question): fd runs on a worker thread; a new query stops the previous walk (fd killed, its late batches dropped). Now covered by `tst_search` with a slow fake walker; typing within the 500 ms delay never starts the earlier walk.
+- Found (measured with the new `bench_scroll`, 20,000 items): the views already build only visible rows, and wheel steps cost well under a frame; real-app frame timing (`QSG_RENDER_TIMING`) showed 16 ms frames while scrolling. The cost was relisting on the GUI thread, 1.2 s per change: type lookup per name, type descriptions and collator compares dominated.
+- Result: types, descriptions and icons cached per extension or type, sort by collator keys (4x faster sort), item reuse in both views (page-sized steps about 40% cheaper). Relisting 20,000 items now takes about 0.25 s. `tst_views` checks reused items show their own row.
+- Open: relisting still blocks the GUI thread; a mouse wheel scrolls in 60-point jumps without animation; thumbnails of real photos were not part of the measurement.
+
+### Scrolling while search hits arrive — 2026-12-02
+
+- Reported (user, with a recording): in a large search the view hitched while scrolling and went blank at its end.
+- Found: hits inserted above the rows in sight move the view's `originY`; `FileView.scrollBy` clamped to `[0, contentHeight - height]`, so the view ended past its content. The hitch was `FolderModel::addHits` inserting hits one by one with an element-wise move of the list's tail (about a tenth of the main thread during a 50,000-hit search).
+- Result: scrolling, the scrolled flag, scroll restore and rubber-band rows count from `originY`; hit batches are sorted on the worker and inserted a run at a time into a relocatable `FolderEntry` list (main-thread share down about tenfold, measured with `sample`). `tst_ui` covers reaching both ends while more relevant hits arrive.
+- Open: Qt sometimes warns `DelegateModel::cancel: index out range` when a search is cleared while an item is still being built ahead of the view; no visible effect found.
+
+### Project review with the Qt agent skills — 2026-12-02
+
+- Assignment (user): review the whole project with the Qt skills (`qt-cpp-review`, `qt-qml-review`, `qt-cmake-project`), installed locally and untracked. Six read-only reviewers: src/core, app layer and platform, three QML shards, CMake and tests. No code changed.
+- Confirmed against the source (main session): selection kept as row numbers goes stale when search hits are inserted (`FileActions.qml`, `FolderModel::addHits`); `fs::movePath` falls back to copy plus permanent removal on any rename failure, against the never-delete rule; `fs::isInside` compares strings only (symlink aliases); copied symlinks become absolute; stale `build/Nautilus/qmldir` shadows the module because `qt_add_qml_module` has no output directory; `tst_fileops::init` removes `m_dir.path()` without `isValid()`; `tst_trash` calls the real Empty Trash path, guarded only by the check under test; Empty Trash runs AppleScript on the GUI thread; `Devices::eject` posts to a raw `this` from a pool thread.
+- Open: the fixes, in that order of risk; the full finding list is in the session report, not in the repository.
+
+### Fixes from the Qt skills review — 2026-12-02
+
+- Decision (user): a move to another volume removes the original only after a complete copy (recorded in `AGENTS.md`); cancel and byte progress for long copies are a later feature (`docs/ROADMAP.md`, group 1 note).
+- Result: every confirmed finding fixed by subagents in three waves (core file operations, types and icons, Trash/eject, CMake and the `check_layers` test, selection by path and `RubberBand.qml`, menus/dialogs, tokens and components, declarative QML types in `src/QmlTypes.*`, `tst_ui` split by area). Added on request: image width and height in Properties (`platform::imagePixelSize`, ImageIO header only). Found while checking the app: sidebar places used `QStandardPaths`, which ignores `HOME` on macOS, so a test instance listed the real folders; places now come from the given home.
+- Checked: `cmake --build build && ctest --test-dir build`, 11/11 passed three times; running app (synthetic home): Properties of a HEIC shows its size, menus off behind a dialog, Settings and main window in light and dark.
+- Open: HEIC files get no thumbnail; `core::FileIcons` special-folder icons still use `QStandardPaths`; toast hover and rubber band not looked at in the app; real Finder emptying (osascript) and a real cross-volume move not exercised; qmllint still reports 32 older warnings (nested-component ids, `Flickable`-typed properties).
+- Roadmap (user ideas, feasibility in `docs/ROADMAP.md`): 9 folder access, 10 Open With and Terminal, 11 Preview, 12 theming (colors and icons, no GTK CSS), 13 Liquid Glass (spike first).
+
+### Rename to MacFiles, README, first push — 2026-12-02
+
+- Decision (user): the product is now MacFiles; repository `github.com/lucifer0x2/MacFiles`.
+- Result: bundle, executable, QML module (`MacFiles`), libraries (`macfiles_*`), bundle id, settings (`MACFILES_SETTINGS`, `~/.macfiles/themes`) and docs renamed; references to upstream Nautilus and upstream icon names kept. On first start MacFiles copies the old app's settings and user themes once (`src/main.cpp`). New README with screenshots of made-up files (`docs/images/`).
+- Open: the Settings window's title bar stays light in a dark theme; the "Automatic" card's dark half blends into a dark card.

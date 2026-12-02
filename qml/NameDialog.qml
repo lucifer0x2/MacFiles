@@ -1,12 +1,14 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Asks for a name: for a new folder, or to rename `path`.
 DialogCard {
     id: root
 
     property string path: "" // empty = new folder
+    // Where the new folder goes, or the folder of the item renamed: taken when
+    // the dialog opens, so it does not follow the window to another folder.
+    property string directory: ""
     signal accepted(string newPath)
 
     title: path ? qsTr("Rename") : qsTr("New Folder")
@@ -14,6 +16,7 @@ DialogCard {
 
     function openForRename(target) {
         path = target
+        directory = target.substring(0, target.lastIndexOf("/"))
         const name = target.substring(target.lastIndexOf("/") + 1)
         field.text = name
         show()
@@ -24,6 +27,7 @@ DialogCard {
 
     function openForNewFolder() {
         path = ""
+        directory = Folder.path
         field.text = qsTr("Untitled Folder")
         show()
         field.selectAll()
@@ -36,8 +40,7 @@ DialogCard {
     }
 
     function accept() {
-        const directory = path ? path.substring(0, path.lastIndexOf("/")) : Folder.path
-        const problem = path ? FileOps.rename(path, field.text) : FileOps.createFolder(Folder.path, field.text)
+        const problem = path ? FileOps.rename(path, field.text) : FileOps.createFolder(directory, field.text)
         if (problem) {
             error.text = problem
             return

@@ -4,6 +4,8 @@
 
 #include <QtConcurrentRun>
 
+#include <utility>
+
 Devices::Devices(QObject *parent) : QObject(parent)
 {
     m_volumes = core::mountedVolumes;
@@ -53,16 +55,18 @@ QString Devices::nameOf(const QString &path) const
 
 void Devices::eject(const QString &path)
 {
-    // Unmounting waits for the disk; keep the window responsive meanwhile.
-    (void)QtConcurrent::run([this, path, name = nameOf(path), eject = m_eject] {
+    // Unmounting waits for the disk; keep the window responsive meanwhile. The
+    // result comes back on this object's thread, and not at all once it is gone:
+    // an eject can outlast the window when the app quits.
+    (void)QtConcurrent::run([path, eject = m_eject] {
         QString error;
         const bool done = eject(path, &error);
-        QMetaObject::invokeMethod(this, [this, name, done, error] {
-            refresh();
-            if (done)
-                emit ejected(name);
-            else
-                emit ejectFailed(name, error);
-        }, Qt::QueuedConnection);
+        return std::pair{done, error};
+    }).then(this, [this, name = nameOf(path)](const std::pair<bool, QString> &result) {
+        refresh();
+        if (result.first)
+            emit ejected(name);
+        else
+            emit ejectFailed(name, result.second);
     });
 }

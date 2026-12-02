@@ -1,57 +1,61 @@
 cmake_minimum_required(VERSION 3.21)
-project(Nautilus VERSION 0.1.0 LANGUAGES CXX OBJCXX)
+project(MacFiles VERSION 0.1.0 LANGUAGES CXX OBJCXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Concurrent Gui Qml Quick Svg Test Widgets)
 qt_standard_project_setup(REQUIRES 6.9)
 
 # --- core: no UI, no platform headers ---------------------------------------
-add_library(nautilus_core STATIC
+qt_add_library(macfiles_core STATIC
     src/core/FileOperations.cpp src/core/FileOperations.h
     src/core/FileIcons.cpp src/core/FileIcons.h
     src/core/FileSystem.cpp src/core/FileSystem.h
-    src/core/FolderEntry.h
+    src/core/FolderEntry.cpp src/core/FolderEntry.h
     src/core/FolderModel.cpp src/core/FolderModel.h
     src/core/FolderSort.cpp src/core/FolderSort.h
     src/core/ItemProperties.cpp src/core/ItemProperties.h
     src/core/Location.cpp src/core/Location.h
     src/core/Places.cpp src/core/Places.h
+    src/core/SearchEngine.cpp src/core/SearchEngine.h
+    src/core/SearchMatcher.cpp src/core/SearchMatcher.h
+    src/core/SearchQuery.h
+    src/core/SearchText.cpp src/core/SearchText.h
     src/core/Volumes.cpp src/core/Volumes.h)
-target_include_directories(nautilus_core PUBLIC src)
-target_link_libraries(nautilus_core PUBLIC Qt6::Core Qt6::Concurrent)
+target_include_directories(macfiles_core PUBLIC src)
+target_link_libraries(macfiles_core PUBLIC Qt6::Core Qt6::Concurrent)
 
 # --- theme: theme files to tokens --------------------------------------------
-add_library(nautilus_theme STATIC
+qt_add_library(macfiles_theme STATIC
     src/theme/ThemeColor.cpp src/theme/ThemeColor.h
     src/theme/ThemeData.h
     src/theme/ThemeLoader.cpp src/theme/ThemeLoader.h
     src/theme/ThemeManager.cpp src/theme/ThemeManager.h
     src/theme/ThemeTokens.cpp src/theme/ThemeTokens.h)
-target_include_directories(nautilus_theme PUBLIC src)
-target_link_libraries(nautilus_theme PUBLIC Qt6::Gui)
-qt_add_resources(nautilus_theme "builtin_themes" PREFIX "/" FILES
+target_include_directories(macfiles_theme PUBLIC src)
+target_link_libraries(macfiles_theme PUBLIC Qt6::Gui)
+qt_add_resources(macfiles_theme "builtin_themes" PREFIX "/" FILES
     themes/adwaita-light.json
     themes/adwaita-dark.json)
 
 # --- platform: the only AppKit user ------------------------------------------
-add_library(nautilus_platform STATIC
+qt_add_library(macfiles_platform STATIC
     src/platform/macos/WindowChrome.mm src/platform/macos/WindowChrome.h
     src/platform/macos/Workspace.mm src/platform/macos/Workspace.h
     src/platform/macos/Pointer.mm src/platform/macos/Pointer.h
     src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h
-    src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h)
-target_include_directories(nautilus_platform PUBLIC src)
-target_link_libraries(nautilus_platform PUBLIC Qt6::Gui "-framework AppKit")
+    src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h
+    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h)
+target_include_directories(macfiles_platform PUBLIC src)
+target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
     src/platform/macos/Pointer.mm src/platform/macos/FileDrag.mm
-    src/platform/macos/SvgRender.mm
-    PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm
+    PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
-qt_add_library(nautilus_ui STATIC
+qt_add_library(macfiles_ui STATIC
     src/AppController.cpp src/AppController.h
     src/Bookmarks.cpp src/Bookmarks.h
     src/Devices.cpp src/Devices.h
@@ -60,12 +64,17 @@ qt_add_library(nautilus_ui STATIC
     src/FileClipboard.cpp src/FileClipboard.h
     src/IconProvider.cpp src/IconProvider.h
     src/QmlRegistration.cpp src/QmlRegistration.h
+    src/QmlTypes.cpp src/QmlTypes.h
     src/ThumbnailProvider.cpp src/ThumbnailProvider.h
     src/ViewSettings.cpp src/ViewSettings.h)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-qt_add_qml_module(nautilus_ui
-    URI Nautilus
-    VERSION 1.0
+# The module's qmldir and qmltypes go to <build>/qml/MacFiles, the import path qmllint and
+# qmlls use; left at the default they land in <build> itself. The engine looks in an
+# executable's own folder before the compiled-in module, so a qmldir in <build>/MacFiles would
+# shadow it: keep the module out of the executables' folder.
+set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml)
+qt_add_qml_module(macfiles_ui
+    URI MacFiles
     NO_PLUGIN
     QML_FILES
         qml/Main.qml
@@ -77,7 +86,10 @@ qt_add_qml_module(nautilus_ui
         qml/PathBar.qml
         qml/LocationEntry.qml
         qml/FileView.qml
+        qml/RubberBand.qml
         qml/EmptyState.qml
+        qml/SearchFilters.qml
+        qml/SearchingBar.qml
         qml/FileItem.qml
         qml/FileRow.qml
         qml/FileCell.qml
@@ -96,13 +108,23 @@ qt_add_qml_module(nautilus_ui
         qml/components/SidebarSeparator.qml
         qml/components/ThemeCard.qml
         qml/components/TextButton.qml
+        qml/components/FilterChip.qml
         qml/components/DialogCard.qml
         qml/components/Toast.qml
         qml/components/StateLayer.qml
         qml/components/WindowDragArea.qml
         qml/components/PopoverMenu.qml)
-qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
+qt_add_resources(macfiles_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/nautilus-edit-find.svg
+    assets/icons/nautilus-folder-search-symbolic.svg
+    assets/icons/nautilus-search-filters-symbolic.svg
+    assets/icons/rich-text-symbolic.svg
+    assets/icons/paper-symbolic.svg
+    assets/icons/image-print-symbolic.svg
+    assets/icons/edit-clear-symbolic.svg
+    assets/icons/audio-x-generic-symbolic.svg
+    assets/icons/x-office-spreadsheet-symbolic.svg
+    assets/icons/camera-video-symbolic.svg
     assets/icons/go-previous-symbolic.svg
     assets/icons/go-next-symbolic.svg
     assets/icons/user-home-symbolic.svg
@@ -163,42 +185,85 @@ qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/x-office-spreadsheet-template.svg
     assets/icons/x-office-spreadsheet.svg
     assets/icons/x-package-repository.svg)
-target_include_directories(nautilus_ui PUBLIC src)
-target_link_libraries(nautilus_ui PUBLIC
-    nautilus_core nautilus_theme nautilus_platform Qt6::Quick Qt6::Qml)
+target_include_directories(macfiles_ui PUBLIC src)
+target_link_libraries(macfiles_ui PUBLIC
+    macfiles_core macfiles_theme macfiles_platform Qt6::Quick Qt6::Qml)
+
+# --- fd: the search walker, fetched at build time and shipped in the bundle ------
+# scripts/fetch-fd.sh pins the version and the digest of every archive.
+set(FD_DIR ${CMAKE_BINARY_DIR}/third_party/fd)
+if(CMAKE_OSX_ARCHITECTURES)
+    set(FD_ARCHS ${CMAKE_OSX_ARCHITECTURES})
+else()
+    set(FD_ARCHS ${CMAKE_HOST_SYSTEM_PROCESSOR})
+endif()
+add_custom_command(OUTPUT ${FD_DIR}/fd
+    COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/fetch-fd.sh ${FD_DIR} ${FD_ARCHS}
+    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/fetch-fd.sh
+    COMMENT "Fetching fd"
+    VERBATIM)
+add_custom_target(fetch_fd DEPENDS ${FD_DIR}/fd)
 
 # --- app ------------------------------------------------------------------------
-qt_add_executable(Nautilus MACOSX_BUNDLE src/main.cpp)
-target_link_libraries(Nautilus PRIVATE nautilus_ui)
-set_target_properties(Nautilus PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "Nautilus"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "org.example.nautilus-macos"
+qt_add_executable(MacFiles MACOSX_BUNDLE src/main.cpp)
+target_link_libraries(MacFiles PRIVATE macfiles_ui)
+set_target_properties(MacFiles PROPERTIES
+    MACOSX_BUNDLE_BUNDLE_NAME "MacFiles"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.lucifer0x2.macfiles"
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/Info.plist.in)
+add_dependencies(MacFiles fetch_fd)
+add_custom_command(TARGET MacFiles POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FD_DIR}/fd $<TARGET_FILE_DIR:MacFiles>/fd
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${FD_DIR}/licenses
+        $<TARGET_BUNDLE_CONTENT_DIR:MacFiles>/Resources/licenses/fd
+    VERBATIM)
 
 # --- tests ----------------------------------------------------------------------
 enable_testing()
+# Includes that cross a layer boundary (docs/ARCHITECTURE.md); Qt headers are looked up in
+# this Qt to find their module.
+add_test(NAME check_layers
+    COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/check-layers.sh
+        --root ${CMAKE_SOURCE_DIR}
+        --qt-headers ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_HEADERS}
+        --qt-libs ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS})
 qt_add_executable(tst_theme tests/tst_theme.cpp)
-target_link_libraries(tst_theme PRIVATE nautilus_theme Qt6::Test)
+target_link_libraries(tst_theme PRIVATE macfiles_theme Qt6::Test)
 add_test(NAME tst_theme COMMAND tst_theme)
 
 qt_add_executable(tst_fileops tests/tst_fileops.cpp)
-target_link_libraries(tst_fileops PRIVATE nautilus_core Qt6::Test)
+target_link_libraries(tst_fileops PRIVATE macfiles_core Qt6::Test)
 add_test(NAME tst_fileops COMMAND tst_fileops)
 
-qt_add_executable(tst_ui tests/tst_ui.cpp)
-target_link_libraries(tst_ui PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)
-add_test(NAME tst_ui COMMAND tst_ui)
+# The UI cases, by area; they share the fixture in tests/UiCase.h.
+foreach(ui_test tst_ui tst_ui_dialogs tst_ui_navigation tst_ui_search)
+    qt_add_executable(${ui_test} tests/${ui_test}.cpp)
+    target_link_libraries(${ui_test} PRIVATE macfiles_ui Qt6::Test Qt6::Widgets)
+    target_compile_definitions(${ui_test} PRIVATE FD_PROGRAM="${FD_DIR}/fd")
+    add_dependencies(${ui_test} fetch_fd)
+    add_test(NAME ${ui_test} COMMAND ${ui_test})
+endforeach()
 
 qt_add_executable(tst_folder tests/tst_folder.cpp)
-target_link_libraries(tst_folder PRIVATE nautilus_core Qt6::Test)
+target_link_libraries(tst_folder PRIVATE macfiles_core Qt6::Test)
 target_compile_definitions(tst_folder PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME tst_folder COMMAND tst_folder)
 
 qt_add_executable(tst_trash tests/tst_trash.cpp)
-target_link_libraries(tst_trash PRIVATE nautilus_ui Qt6::Test)
+target_link_libraries(tst_trash PRIVATE macfiles_ui Qt6::Test)
 add_test(NAME tst_trash COMMAND tst_trash)
 
 qt_add_executable(tst_views tests/tst_views.cpp)
-target_link_libraries(tst_views PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)
+target_link_libraries(tst_views PRIVATE macfiles_ui Qt6::Test Qt6::Widgets)
 add_test(NAME tst_views COMMAND tst_views)
+
+qt_add_executable(tst_search tests/tst_search.cpp)
+target_link_libraries(tst_search PRIVATE macfiles_core Qt6::Test)
+target_compile_definitions(tst_search PRIVATE FD_PROGRAM="${FD_DIR}/fd")
+add_dependencies(tst_search fetch_fd)
+add_test(NAME tst_search COMMAND tst_search)
+
+# Not a test: run by hand to compare scrolling cost (see the file's header).
+qt_add_executable(bench_scroll tests/bench_scroll.cpp)
+target_link_libraries(bench_scroll PRIVATE macfiles_ui Qt6::Test Qt6::Widgets)

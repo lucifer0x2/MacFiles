@@ -1,6 +1,5 @@
 import QtQml
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Context menus of the file view: one for the selection, one for empty space.
 // They are shown by a PopoverMenu; (x, y) is where the pointer was, in the
@@ -33,19 +32,16 @@ QtObject {
         items.push(
             entry(qsTr("Cut"), "edit-cut", () => actions.cut()),
             entry(qsTr("Copy"), "edit-copy", () => actions.copy()))
-        if (single && Folder.isDirAt(actions.selectedRows[0])) {
-            const folder = actions.selectedPaths[0]
+        const folder = actions.singleFolder()
+        if (folder)
             items.push(entry(qsTr("Paste Into Folder"), "edit-paste", () => actions.pasteInto(folder), Clipboard.canPaste))
-        }
-        const bookmarkable = single && Folder.isDirAt(actions.selectedRows[0]) && !Bookmarks.contains(actions.selectedPaths[0])
+        const bookmarkable = folder && !Bookmarks.contains(folder)
         items.push(separator,
                    entry(qsTr("Rename…"), "document-edit", () => actions.rename(), single),
                    entry(qsTr("Move to Trash"), "user-trash", () => actions.trash()),
                    separator)
-        if (bookmarkable) {
-            const folder = actions.selectedPaths[0]
+        if (bookmarkable)
             items.push(entry(qsTr("Add to Bookmarks"), "folder", () => Bookmarks.add(folder)))
-        }
         items.push(entry(qsTr("Copy Location"), "go-jump", () => actions.copyLocation()),
                    entry(qsTr("Show in Finder"), "system-file-manager", () => actions.showInFinder()),
                    separator,

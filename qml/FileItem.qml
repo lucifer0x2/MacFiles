@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // What a file has in common in every view: its data, its pointer handling and
 // its state. FileRow and FileCell add the looks. Clicks, drags and drops are
@@ -17,6 +16,7 @@ Item {
     required property string iconName
     required property string thumbnail
     required property bool hidden // shown only because hidden files are
+    required property string location // of a search hit: the folder that holds it, relative to the searched one
 
     property bool selected: false
     signal pressed(int index, int button, int modifiers, point scenePosition)

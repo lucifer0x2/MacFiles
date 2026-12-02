@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Hover and pressed feedback for a control. It appears at once and only the
 // fade-out is animated, so the control reacts the moment the pointer arrives.

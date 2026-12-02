@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Header bar of the content pane: Back and Forward, then the path bar or the search entry.
 Rectangle {
@@ -16,6 +15,8 @@ Rectangle {
     signal locationClosed()
     signal locationRejected(string location)
     signal viewMenuRequested(real x, real y) // where the menu should open, in scene coordinates
+    signal filtersRequested(real x, real y) // the search filters' top right corner, in scene coordinates
+    signal viewFocusRequested() // the keyboard should go to the view
 
     objectName: "contentHeader"
     color: Theme.headerbarBg
@@ -26,7 +27,13 @@ Rectangle {
             searchField.forceActiveFocus()
         } else {
             searchField.clear()
+            Folder.clearSearch()
         }
+    }
+
+    function focusSearch() {
+        if (searchActive)
+            searchField.forceActiveFocus()
     }
 
     function editLocation() {
@@ -115,7 +122,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            name: "nautilus-edit-find"
+            name: "nautilus-folder-search-symbolic"
             color: Theme.dimFg
             visible: root.searchActive
         }
@@ -124,8 +131,8 @@ Rectangle {
             id: searchField
             anchors.left: searchIcon.right
             anchors.leftMargin: 8
-            anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.right: clearButton.visible ? clearButton.left : filterButton.left
+            anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             visible: root.searchActive
             color: Theme.headerbarFg
@@ -137,6 +144,7 @@ Rectangle {
             Accessible.name: qsTr("Search current folder")
             onTextChanged: Folder.filter = text
             Keys.onEscapePressed: root.searchClosed()
+            Keys.onDownPressed: root.viewFocusRequested()
 
             HoverHandler { cursorShape: Qt.IBeamCursor }
 
@@ -145,6 +153,44 @@ Rectangle {
                 text: qsTr("Search current folder")
                 color: Theme.dimFg
                 font.pixelSize: Theme.fontSize
+            }
+        }
+
+        HeaderButton {
+            id: clearButton
+            objectName: "clearSearchButton"
+            anchors.right: filterButton.left
+            anchors.rightMargin: 2
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: 24
+            implicitHeight: 24
+            visible: root.searchActive && searchField.text.length > 0
+            icon: "edit-clear-symbolic"
+            foreground: Theme.dimFg
+            accessibleName: qsTr("Clear Entry")
+            onClicked: {
+                searchField.clear()
+                searchField.forceActiveFocus()
+            }
+        }
+
+        // In the accent color while a filter narrows the search, as upstream.
+        HeaderButton {
+            id: filterButton
+            objectName: "searchFiltersButton"
+            anchors.right: parent.right
+            anchors.rightMargin: 3
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: 28
+            implicitHeight: 28
+            radius: height / 2
+            visible: root.searchActive
+            icon: "nautilus-search-filters-symbolic"
+            foreground: Folder.searchTypes !== 0 || Folder.searchPeriod !== 0 ? Theme.accent : Theme.headerbarFg
+            accessibleName: qsTr("Filter Search Results")
+            onClicked: {
+                const corner = filterButton.mapToItem(null, filterButton.width, filterButton.height + 6)
+                root.filtersRequested(corner.x, corner.y)
             }
         }
     }

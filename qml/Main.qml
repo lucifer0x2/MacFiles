@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 Window {
     id: window
@@ -46,7 +45,7 @@ Window {
     // underneath would otherwise still see presses through the overlay, so the
     // views are switched off for that time.
     readonly property bool overlayUp: nameDialog.visible || conflictDialog.visible || emptyTrashDialog.visible
-                                      || propertiesDialog.visible || contextMenu.visible
+                                      || propertiesDialog.visible || contextMenu.visible || searchFilters.visible
 
     Component.onCompleted: {
         nativeHeaderHeight = App.setupMainWindow(window)
@@ -59,19 +58,28 @@ Window {
         onRenameRequested: path => nameDialog.openForRename(path)
         onNewFolderRequested: nameDialog.openForNewFolder()
         onPropertiesRequested: paths => propertiesDialog.show(paths)
-        onConflictsFound: (names, sources, isMove, directory) => {
+        onConflictsFound: (names, sources, isMove, directory, fromCut) => {
             conflictDialog.names = names
             conflictDialog.sources = sources
             conflictDialog.isMove = isMove
             conflictDialog.directory = directory
+            conflictDialog.fromCut = fromCut
             conflictDialog.open = true
         }
     }
 
     AppMenuBar {
+        id: menuBar
+        objectName: "appMenuBar"
         actions: fileActions
-        blocked: nameDialog.open || conflictDialog.open || emptyTrashDialog.open || propertiesDialog.open
-                 || contextMenu.open || window.activeFocusItem instanceof TextInput
+        modal: nameDialog.open || conflictDialog.open || emptyTrashDialog.open || propertiesDialog.open
+               || contextMenu.open || searchFilters.open
+        blocked: menuBar.modal || window.activeFocusItem instanceof TextInput
+        // As a sheet does on macOS, a dialog keeps the window from closing.
+        canCloseWindow: settings.active || !menuBar.modal
+        // The key window. Closing the main window quits, as its close button
+        // does: the app has one window and no way yet to open another.
+        onCloseWindowRequested: settings.active ? settings.close() : window.close()
         onSettingsRequested: { settings.show(); settings.raise(); settings.requestActivate() }
         onSearchRequested: window.searchActive = !window.searchActive
         onLocationRequested: if (!window.overlayUp) header.editLocation()
@@ -93,7 +101,7 @@ Window {
             headerHeight: window.headerHeight
             searchActive: window.searchActive
             onSearchToggled: window.searchActive = !window.searchActive
-            onDropped: (directory, drop) => fileList.handleDrop(drop, directory)
+            onDropped: (directory, drop) => fileActions.dropInto(drop, directory)
             onEjectRequested: path => {
                 // Leave the volume first: a folder in use keeps it mounted.
                 if (Folder.path === path || Folder.path.startsWith(path + "/"))
@@ -129,6 +137,11 @@ Window {
             onLocationClosed: fileList.takeFocus()
             onLocationRejected: location => toast.show(qsTr("There is no folder at “%1”").arg(location), "")
             onViewMenuRequested: (x, y) => fileMenus.openForView(x, y)
+            onFiltersRequested: (x, y) => {
+                const corner = content.mapFromItem(null, x, y)
+                searchFilters.show(corner.x, corner.y)
+            }
+            onViewFocusRequested: fileList.takeFocus()
             onDragStarted: window.startSystemMove()
             onZoomRequested: App.zoom(window)
         }
@@ -173,11 +186,29 @@ Window {
         onOpenChanged: if (!open) fileList.takeFocus()
     }
 
+    SearchFilters {
+        id: searchFilters
+        objectName: "searchFilters"
+        parent: content
+        // Once it has faded out: the header is switched off while an overlay is up.
+        onVisibleChanged: if (!visible) header.focusSearch()
+    }
+
+    // Opening a folder ends the search (core clears it); close the entry too, as upstream.
+    Connections {
+        target: Folder
+        function onPathChanged() { window.searchActive = false }
+    }
+
     FileMenus {
         id: fileMenus
         actions: fileActions
         popover: contextMenu
         onEmptyTrashRequested: emptyTrashDialog.open = true
+    }
+
+    SearchingBar {
+        parent: fileList
     }
 
     Toast {
@@ -202,18 +233,20 @@ Window {
         id: nameDialog
         objectName: "nameDialog"
         parent: content
-        onAccepted: newPath => fileActions.pendingSelection = [newPath]
+        onAccepted: newPath => fileActions.selectWhenListed([newPath])
         // Hand the keyboard back, or the hidden text field keeps it.
         onOpenChanged: if (!open) fileList.takeFocus()
     }
 
     ConflictDialog {
         id: conflictDialog
+        objectName: "conflictDialog"
         parent: content
         property var sources: []
         property bool isMove: false
         property string directory
-        onResolved: policy => fileActions.run(sources, isMove, directory, policy)
+        property bool fromCut: false // a dismissed dialog leaves the cut on the clipboard
+        onResolved: policy => fileActions.run(sources, isMove, directory, policy, fromCut)
         onOpenChanged: if (!open) fileList.takeFocus()
     }
 
@@ -240,6 +273,7 @@ Window {
 
     SettingsWindow {
         id: settings
+        objectName: "settingsWindow"
         transientParent: window
     }
 }

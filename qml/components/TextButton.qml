@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Text button. `kind`: "" (plain), "suggested" (accent) or "destructive".
 Rectangle {

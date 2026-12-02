@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Settings: theme picker, the user theme folder and problems found in it.
 Window {

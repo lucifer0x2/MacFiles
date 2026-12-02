@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // The folders of the current path, in one line; a click on one goes there. A
 // path wider than the bar first shortens its names with an ellipsis in their

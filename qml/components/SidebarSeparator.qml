@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // The line between two groups of sidebar rows.
 Item {

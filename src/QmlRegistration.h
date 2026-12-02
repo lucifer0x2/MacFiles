@@ -15,8 +15,9 @@ namespace theme {
 class ThemeManager;
 }
 
-// The C++ objects the QML module `Nautilus` expects as singletons of
-// `Nautilus.Native`. The app and the UI tests both go through this.
+// The C++ objects the QML module `MacFiles` hands out as its singletons
+// (src/QmlTypes.h). The app and the UI tests both go through this, before the
+// engine loads the UI; each engine keeps the objects registered at that time.
 struct QmlBackend {
     theme::ThemeManager *themes;
     core::FolderModel *folder;

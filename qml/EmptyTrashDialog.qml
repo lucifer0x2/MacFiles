@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Asks before the Trash is emptied: that cannot be undone.
 DialogCard {

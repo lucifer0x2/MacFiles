@@ -5,23 +5,25 @@
 #include "Devices.h"
 #include "FileClipboard.h"
 #include "IconProvider.h"
+#include "QmlTypes.h"
 #include "ThumbnailProvider.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "core/ItemProperties.h"
+#include "platform/macos/ImageInfo.h"
 #include "theme/ThemeManager.h"
 
-#include <QtQml>
+#include <QQmlEngine>
 
-// Generated for the `Nautilus` QML module. Calling it keeps the module's type
+// Generated for the `MacFiles` QML module. Calling it keeps the module's type
 // registration in the binary although the module is a static library.
-extern void qml_register_types_Nautilus();
+extern void qml_register_types_MacFiles();
 
 void registerQmlBackend(const QmlBackend &backend)
 {
-    qml_register_types_Nautilus();
+    qml_register_types_MacFiles();
 
     // Show the result of a file operation the moment it ends.
     core::FileOperations *operations = backend.operations;
@@ -43,16 +45,9 @@ void registerQmlBackend(const QmlBackend &backend)
     applySort();
     applyHidden();
 
-    qmlRegisterType<core::ItemProperties>("Nautilus.Native", 1, 0, "ItemProperties");
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ThemeManager", backend.themes);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Folder", backend.folder);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "FileOps", backend.operations);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Clipboard", backend.clipboard);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "App", backend.controller);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ViewSettings", backend.view);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Devices", backend.devices);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Bookmarks", backend.bookmarks);
-    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Trash", backend.trash);
+    core::ItemProperties::setImageSizeFunction(platform::imagePixelSize);
+    // The types themselves are declared in QmlTypes.h; their singletons hand out these objects.
+    qmltypes::setBackend(backend);
     // The Trash view shows the result of emptying at once.
     QObject::connect(backend.trash, &TrashBin::emptied, folder, &core::FolderModel::refreshNow);
 }

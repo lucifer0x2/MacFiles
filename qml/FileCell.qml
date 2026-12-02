@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // One cell of the grid view: a large icon or thumbnail with the name under it,
 // on a square that shows hover, selection and drop target.

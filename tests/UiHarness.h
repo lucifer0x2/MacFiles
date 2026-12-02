@@ -21,10 +21,13 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <functional>
 
 struct UiHarness {
     QTemporaryDir dir;
+    // A path inside `dir`; empty when the directory could not be made, and start() then fails.
+    QString tempPath(const QString &name) const { return dir.isValid() ? dir.filePath(name) : QString(); }
     core::FolderModel folder;
     core::FileOperations operations;
     FileClipboard clipboard;
@@ -34,9 +37,9 @@ struct UiHarness {
     QStringList ejected;         // volumes the UI asked to eject
     Devices devices;
     Bookmarks bookmarks; // not saved anywhere
-    TrashBin trash{&operations, dir.filePath("home")};
+    TrashBin trash{&operations, tempPath("home")};
     int trashEmptied = 0; // times the UI emptied the Trash; nothing is deleted
-    theme::ThemeManager themes{dir.filePath("themes")};
+    theme::ThemeManager themes{tempPath("themes")};
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     QQuickItem *view = nullptr;
@@ -47,12 +50,14 @@ struct UiHarness {
     static constexpr int kListHeader = 30;
 
     // Creates `home` with the given entries (a trailing slash makes a folder),
-    // then loads the UI showing it. One engine per test program: the
-    // singleton instances belong to a single engine.
+    // then loads the UI showing it. The engine's singletons are this
+    // harness's objects, registered just before the engine loads the UI.
     bool start(const QStringList &entries)
     {
+        if (!dir.isValid())
+            return false;
         for (const QString &entry : entries) {
-            const QString path = dir.filePath("home/" + entry);
+            const QString path = tempPath("home/" + entry);
             if (entry.endsWith('/')) {
                 if (!QDir().mkpath(path))
                     return false;
@@ -73,7 +78,7 @@ struct UiHarness {
         folder.setHomePath(home());
         folder.setPath(home());
         settings.setGrid(false);
-        engine.loadFromModule("Nautilus", "Main");
+        engine.loadFromModule("MacFiles", "Main");
         if (engine.rootObjects().isEmpty())
             return false;
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
@@ -84,7 +89,7 @@ struct UiHarness {
         return view && actions;
     }
 
-    QString home() const { return dir.filePath("home"); }
+    QString home() const { return tempPath("home"); }
 
     // The first item under `root` that matches. Delegates are visual
     // children of their view, not QObject children, so findChild misses them.
@@ -129,12 +134,17 @@ struct UiHarness {
     // A point in the empty space at the bottom of the view.
     QPoint emptyPoint() const { return view->mapToScene(QPointF(300, view->height() - 30)).toPoint(); }
 
+    // The selected paths, in the order they were selected.
+    QStringList selectedPaths() const { return actions->property("selectedPaths").toStringList(); }
+
+    // Rows of the selected items, sorted; a selected path that is not listed is -1.
     QList<int> selection() const
     {
         QList<int> rows;
-        const QVariantList values = actions->property("selectedRows").toList();
-        for (const QVariant &value : values)
-            rows.append(value.toInt());
+        const QStringList paths = selectedPaths();
+        for (const QString &path : paths)
+            rows.append(folder.rowOf(path));
+        std::sort(rows.begin(), rows.end());
         return rows;
     }
 
@@ -144,6 +154,59 @@ struct UiHarness {
         for (int row = 0; row < folder.rowCount(); ++row)
             result.append(folder.data(folder.index(row), core::FolderModel::NameRole).toString());
         return result;
+    }
+
+    // An item of the system menu bar, by its text.
+    QObject *menuItem(const QString &text) const
+    {
+        const QList<QObject *> objects = window->findChildren<QObject *>();
+        for (QObject *object : objects) {
+            if (object->property("text").toString() == text
+                && QByteArray(object->metaObject()->className()).contains("MenuItem"))
+                return object;
+        }
+        return nullptr;
+    }
+
+    // A stand-in for the search walker that prints the paths of `first` (shell
+    // words, globs allowed), then waits until the file `gate` exists before it
+    // prints those of `second`: hits in two runs, the second exactly when the
+    // test asks for it, however slow the machine is. It gives up after 30 s.
+    QString twoStageWalker(const QString &name, const QString &first, const QString &second, const QString &gate) const
+    {
+        const QString path = tempPath(name);
+        QFile script(path);
+        if (path.isEmpty() || !script.open(QIODevice::WriteOnly))
+            return {};
+        script.write(QStringLiteral("#!/bin/sh\nprintf '%s\\0' %1\ni=0\n"
+                                    "while [ ! -e \"%2\" ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\n"
+                                    "printf '%s\\0' %3\n")
+                         .arg(first, gate, second)
+                         .toUtf8());
+        script.close();
+        return script.setPermissions(script.permissions() | QFileDevice::ExeOwner) ? path : QString();
+    }
+
+    static bool touch(const QString &path)
+    {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly);
+    }
+
+    // Removes from `folder` every entry not named in `keep`, hidden ones too:
+    // what a test made there, so the next test finds the folder as it began.
+    static void removeAllBut(const QString &folder, const QStringList &keep)
+    {
+        QDir dir(folder);
+        const QFileInfoList entries = dir.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo &entry : entries) {
+            if (keep.contains(entry.fileName()))
+                continue;
+            if (entry.isDir() && !entry.isSymLink())
+                QDir(entry.absoluteFilePath()).removeRecursively();
+            else
+                dir.remove(entry.fileName());
+        }
     }
 
     void waitOutDoubleClick() const { QTest::qWait(QApplication::styleHints()->mouseDoubleClickInterval() + 20); }

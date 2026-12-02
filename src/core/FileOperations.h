@@ -18,17 +18,18 @@ namespace core {
 // list of steps that actually happened; undo runs the inverse of that list,
 // which in turn yields the list redo inverts. Nothing is ever deleted: what
 // an operation removes or replaces goes to the Trash, so every step has an
-// inverse.
+// inverse. The one removal is a move across volumes, which removes the
+// original only after its copy at the destination is complete.
 class FileOperations : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY stateChanged)
-    Q_PROPERTY(bool canUndo READ canUndo NOTIFY stateChanged)
-    Q_PROPERTY(bool canRedo READ canRedo NOTIFY stateChanged)
-    Q_PROPERTY(QString undoLabel READ undoLabel NOTIFY stateChanged)
-    Q_PROPERTY(QString redoLabel READ redoLabel NOTIFY stateChanged)
+    Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString undoLabel READ undoLabel NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString redoLabel READ redoLabel NOTIFY stateChanged FINAL)
 
 public:
     enum ConflictPolicy { Skip = 0, Replace = 1, KeepBoth = 2 };
@@ -101,6 +102,7 @@ private:
                              int policy, QStringList *errors) const;
     static QList<Step> inverse(const QList<Step> &done);
     Outcome execute(const QList<Step> &plan);
+    void setAsideRemnant(const QString &original, Outcome *outcome, QString *error) const;
     void start(const QString &label, const QString &message, const QList<Step> &plan, Stack target,
                bool clearRedo);
     void complete(const QString &label, const QString &message, const Outcome &outcome, Stack target,

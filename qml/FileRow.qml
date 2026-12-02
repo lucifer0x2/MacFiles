@@ -1,7 +1,8 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
-// One row of the list view: icon, name, size, modification date.
+// One row of the list view: icon, name, size, modification date. A search hit
+// below the searched folder names the folder that holds it under its name, as upstream.
 FileItem {
     id: row
 
@@ -30,17 +31,30 @@ FileItem {
         thumbnail: row.thumbnail
         size: row.iconSize
     }
-    Text {
+    Column {
         anchors.left: glyph.right
         anchors.leftMargin: 10
         anchors.right: sizeText.left
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        text: row.name
-        color: row.foreground
-        font.pixelSize: Theme.fontSize
-        font.weight: Theme.nameWeight
-        elide: Text.ElideMiddle
+
+        Text {
+            width: parent.width
+            text: row.name
+            color: row.foreground
+            font.pixelSize: Theme.fontSize
+            font.weight: Theme.nameWeight
+            elide: Text.ElideMiddle
+        }
+        Text {
+            objectName: "locationText"
+            visible: !!row.location
+            width: parent.width
+            text: row.location
+            color: row.secondary
+            font.pixelSize: Theme.fontSize - 2
+            elide: Text.ElideLeft
+        }
     }
     Text {
         id: sizeText

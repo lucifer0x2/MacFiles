@@ -5,18 +5,18 @@
 
 #import <AppKit/AppKit.h>
 
-@interface NautilusDragSource : NSObject <NSDraggingSource>
+@interface MacFilesDragSource : NSObject <NSDraggingSource>
 @property(nonatomic, copy) void (^ended)(void);
 @end
 
 // AppKit does not retain a dragging source; sessions in flight are kept here.
-static NSMutableSet<NautilusDragSource *> *activeSources()
+static NSMutableSet<MacFilesDragSource *> *activeSources()
 {
-    static NSMutableSet<NautilusDragSource *> *sources = [NSMutableSet set];
+    static NSMutableSet<MacFilesDragSource *> *sources = [NSMutableSet set];
     return sources;
 }
 
-@implementation NautilusDragSource
+@implementation MacFilesDragSource
 
 - (NSDragOperation)draggingSession:(NSDraggingSession *)session
     sourceOperationMaskForDraggingContext:(NSDraggingContext)context
@@ -117,7 +117,7 @@ bool beginFileDrag(QWindow *window, const QRectF &itemRect, const QImage &image,
     // real event of that press. A made-up event is only the fallback.
     NSEvent *event = lastPressEvent.window == native ? lastPressEvent : mouseEvent(NSEventTypeLeftMouseDragged, native);
 
-    NautilusDragSource *source = [[NautilusDragSource alloc] init];
+    MacFilesDragSource *source = [[MacFilesDragSource alloc] init];
     source.ended = ^{
         if (ended)
             ended();

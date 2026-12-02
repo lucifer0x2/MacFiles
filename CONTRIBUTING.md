@@ -1,6 +1,6 @@
 # Contributing
 
-This project rewrites GNOME Nautilus for macOS in C++20, Qt 6 and QML. Upstream Nautilus is the
+MacFiles rewrites GNOME Nautilus for macOS in C++20, Qt 6 and QML. Upstream Nautilus is the
 reference for behavior and look; no upstream source is ported line by line.
 
 Agents working in this repository follow `AGENTS.md`. The rules below are the ones that apply to
@@ -15,7 +15,7 @@ Requirements: macOS, Xcode command line tools, CMake 3.21+, Ninja, Qt 6.9 or new
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix)"
 cmake --build build
 ctest --test-dir build --output-on-failure
-open build/Nautilus.app
+open build/MacFiles.app
 ```
 
 Enable the commit hook once per clone:
@@ -68,9 +68,9 @@ Dependencies point downward only. Keep modules focused, with small, explicit pub
 ## Checks
 
 - Verify the area you changed, and report a check as passed only after running it.
-- C++ logic needs a Qt Test case in `tests/`. Tests never touch the real `~/.nautilus` or the
+- C++ logic needs a Qt Test case in `tests/`. Tests never touch the real `~/.macfiles` or the
   real Trash; they use a temporary directory and a fake Trash.
-- UI behavior (selection, keyboard, drops) needs a case in `tests/tst_ui.cpp`, which drives the
+- UI behavior (selection, keyboard, drops) needs a case in `tests/tst_ui.cpp` or its area file (`tst_ui_dialogs`, `tst_ui_navigation`, `tst_ui_search`), which drive the
   real QML offscreen. Check looks in the running app with a light and a dark theme, and switch
   between them once to see the transition.
 - Run `scripts/check-public-content.sh` before you finish. The pre-commit hook runs it on staged

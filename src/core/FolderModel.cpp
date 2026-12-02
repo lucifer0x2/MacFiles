@@ -1,15 +1,22 @@
 #include "FolderModel.h"
 
-#include "FileIcons.h"
 #include "Location.h"
 #include "Places.h"
+#include "SearchMatcher.h"
 #include "Volumes.h"
 
 #include <QDir>
 #include <QLocale>
-#include <QMimeDatabase>
+
+#include <algorithm>
 
 namespace core {
+
+namespace {
+
+constexpr int SearchDelay = 500; // ms; upstream waits as long before crawling subfolders
+
+} // namespace
 
 FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
 {
@@ -17,6 +24,14 @@ FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
     m_refreshTimer.setInterval(100);
     connect(&m_refreshTimer, &QTimer::timeout, this, &FolderModel::refresh);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_refreshTimer, qOverload<>(&QTimer::start));
+    m_searchDelay.setSingleShot(true);
+    m_searchDelay.setInterval(SearchDelay);
+    connect(&m_searchDelay, &QTimer::timeout, this, [this] {
+        m_search.start(m_query, m_searchFolders);
+        emit searchingChanged();
+    });
+    connect(&m_search, &SearchEngine::hitsFound, this, &FolderModel::addHits);
+    connect(&m_search, &SearchEngine::finished, this, &FolderModel::searchingChanged);
     m_home = QDir::homePath();
     setPath(m_home);
 }
@@ -51,6 +66,13 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return entry.image ? QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/')
                                  + info.absoluteFilePath()
                            : QString();
+    case LocationRole: {
+        const QString folder = info.absolutePath();
+        if (!m_searchActive || folder == m_path)
+            return QString();
+        const qsizetype prefix = m_path.endsWith(QLatin1Char('/')) ? m_path.size() : m_path.size() + 1;
+        return folder.mid(prefix) + QLatin1Char('/');
+    }
     default:
         return {};
     }
@@ -58,8 +80,11 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> FolderModel::roleNames() const
 {
-    return {{NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"},
-            {FilePathRole, "filePath"}, {IconNameRole, "iconName"}, {HiddenRole, "hidden"}, {ThumbnailRole, "thumbnail"}};
+    static const QHash<int, QByteArray> names{
+        {NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"},
+        {FilePathRole, "filePath"}, {IconNameRole, "iconName"}, {HiddenRole, "hidden"}, {ThumbnailRole, "thumbnail"},
+        {LocationRole, "location"}};
+    return names;
 }
 
 bool FolderModel::canGoUp() const
@@ -138,11 +163,17 @@ bool FolderModel::show(const QString &path)
         m_watcher.removePath(m_path);
     m_path = clean;
     m_watcher.addPath(m_path);
-    if (!m_filter.isEmpty()) {
-        m_filter.clear();
-        emit filterChanged();
-    }
+    // Opening a folder ends the search, as upstream.
+    const bool filtered = !m_filter.isEmpty();
+    const bool narrowed = m_query.types != AnyType || m_query.period != SearchPeriod::Any;
+    m_filter.clear();
+    m_query.types = AnyType;
+    m_query.period = SearchPeriod::Any;
     refresh();
+    if (filtered)
+        emit filterChanged();
+    if (narrowed)
+        emit searchFiltersChanged();
     return true;
 }
 
@@ -153,6 +184,46 @@ void FolderModel::setFilter(const QString &filter)
     m_filter = filter;
     refresh();
     emit filterChanged();
+}
+
+void FolderModel::setSearchTypes(int types)
+{
+    if (types == m_query.types)
+        return;
+    m_query.types = types;
+    refresh();
+    emit searchFiltersChanged();
+}
+
+void FolderModel::setSearchPeriod(int period)
+{
+    if (period == searchPeriod() || period < 0 || period > static_cast<int>(SearchPeriod::PastYear))
+        return;
+    m_query.period = static_cast<SearchPeriod>(period);
+    refresh();
+    emit searchFiltersChanged();
+}
+
+void FolderModel::setSearchDateField(int field)
+{
+    if (field == searchDateField() || field < 0 || field > static_cast<int>(SearchDateField::Created))
+        return;
+    m_query.dateField = static_cast<SearchDateField>(field);
+    if (m_query.period != SearchPeriod::Any)
+        refresh();
+    emit searchFiltersChanged();
+}
+
+void FolderModel::clearSearch()
+{
+    if (m_filter.isEmpty() && m_query.types == AnyType && m_query.period == SearchPeriod::Any)
+        return;
+    m_filter.clear();
+    m_query.types = AnyType;
+    m_query.period = SearchPeriod::Any;
+    refresh();
+    emit filterChanged();
+    emit searchFiltersChanged();
 }
 
 void FolderModel::setSortKey(int key)
@@ -222,40 +293,99 @@ void FolderModel::refreshNow()
 
 void FolderModel::refresh()
 {
+    m_query.text = m_filter;
+    if (!m_query.isEmpty()) {
+        search();
+        return;
+    }
+    m_searchDelay.stop();
+    m_search.stop();
+    setSearchActive(false);
+    emit searchingChanged();
+
     beginResetModel();
-    QDir dir(m_path);
-    const QStringList nameFilters = m_filter.isEmpty() ? QStringList()
-                                                       : QStringList{QLatin1Char('*') + m_filter + QLatin1Char('*')};
+    const QFileInfoList infos = QDir(m_path).entryInfoList(listingFilters(), QDir::NoSort);
+
+    m_entries.clear();
+    m_entries.reserve(infos.size());
+    for (const QFileInfo &info : infos)
+        m_entries.append(makeEntry(info, fileTypeOf(info), m_showHidden));
+    sortEntries(m_entries, m_sortKey, m_sortDescending);
+    endResetModel();
+}
+
+// Lists the folder's own hits at once and searches its subfolders once
+// typing pauses, as upstream's model and crawler providers.
+void FolderModel::search()
+{
+    m_search.stop();
+    m_query.location = m_path;
+    m_query.showHidden = m_showHidden;
+    setSearchActive(true);
+
+    const SearchMatcher matcher(m_query, QDateTime::currentDateTime());
+    const QFileInfoList infos = QDir(m_path).entryInfoList(listingFilters(), QDir::NoSort);
+    QList<FolderEntry> hits;
+    m_searchFolders.clear();
+    for (const QFileInfo &info : infos) {
+        const QString path = info.absoluteFilePath();
+        if (auto hit = matcher.hit(path, 0))
+            hits.append(std::move(*hit));
+        if (info.isDir() && !info.isSymLink() && !SearchEngine::isPackage(info)
+            && (m_showHidden || !QFileInfo(path).isHidden()))
+            m_searchFolders.append(path);
+    }
+    std::sort(hits.begin(), hits.end(), SearchMatcher::ranksBefore);
+    beginResetModel();
+    m_entries = hits;
+    endResetModel();
+
+    if (m_searchFolders.isEmpty())
+        m_searchDelay.stop();
+    else
+        m_searchDelay.start();
+    emit searchingChanged();
+}
+
+// Puts hits from subfolders in their place by relevance, a run of rows at a
+// time, so the view keeps its items and its position.
+void FolderModel::addHits(const QList<FolderEntry> &hits)
+{
+    QList<FolderEntry> sorted = hits; // sorted by the engine's worker already
+    if (!std::is_sorted(sorted.cbegin(), sorted.cend(), SearchMatcher::ranksBefore))
+        std::sort(sorted.begin(), sorted.end(), SearchMatcher::ranksBefore);
+    QList<qsizetype> rows(sorted.size());
+    for (qsizetype i = 0; i < sorted.size(); ++i)
+        rows[i] = std::upper_bound(m_entries.cbegin(), m_entries.cend(), sorted.at(i), SearchMatcher::ranksBefore) - m_entries.cbegin();
+    // From the last run, so the rows found for earlier runs stay right.
+    for (qsizetype end = sorted.size(); end > 0;) {
+        qsizetype begin = end - 1;
+        while (begin > 0 && rows.at(begin - 1) == rows.at(end - 1))
+            --begin;
+        const qsizetype row = rows.at(begin);
+        beginInsertRows({}, int(row), int(row + end - begin - 1));
+        // The whole run at once: the rows after it move once, not once per hit.
+        m_entries.insert(row, end - begin, FolderEntry{});
+        std::move(sorted.begin() + begin, sorted.begin() + end, m_entries.begin() + row);
+        endInsertRows();
+        end = begin;
+    }
+}
+
+void FolderModel::setSearchActive(bool active)
+{
+    if (active == m_searchActive)
+        return;
+    m_searchActive = active;
+    emit searchActiveChanged();
+}
+
+QDir::Filters FolderModel::listingFilters() const
+{
     QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot;
     if (m_showHidden)
         filters |= QDir::Hidden | QDir::System;
-    const QFileInfoList infos = dir.entryInfoList(nameFilters, filters, QDir::NoSort);
-
-    // The type comes from the name where it can: reading every file would be slow.
-    static const QMimeDatabase types;
-    m_entries.clear();
-    m_entries.reserve(infos.size());
-    for (const QFileInfo &info : infos) {
-        FolderEntry entry{info, {}, {}, false};
-        if (info.isDir()) {
-            entry.iconName = iconNameFor(info, {});
-        } else {
-            // Names without a known extension are settled by a look at the content.
-            QMimeType type = types.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
-            if (type.isDefault())
-                type = types.mimeTypeForFile(info);
-            entry.iconName = iconNameFor(info, type);
-            entry.typeName = type.comment();
-            entry.image = type.name().startsWith(QLatin1String("image/"));
-        }
-        // The listing's own QFileInfo does not report dot files as hidden;
-        // files hidden by a flag need a fresh look at the file.
-        entry.hidden = m_showHidden
-            && (info.fileName().startsWith(QLatin1Char('.')) || QFileInfo(info.absoluteFilePath()).isHidden());
-        m_entries.append(entry);
-    }
-    sortEntries(m_entries, m_sortKey, m_sortDescending);
-    endResetModel();
+    return filters;
 }
 
 } // namespace core

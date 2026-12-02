@@ -1,23 +1,23 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // The current folder as a list or a grid (ViewSettings.grid). Both share what
-// is here: selection by mouse, rubber band and keyboard, drag and drop, and
-// the context menus. Items are addressed by model row in either view.
+// is here: selection by mouse and keyboard, the rubber band, drops and the
+// context menus. Items report their model row; FileActions keeps the
+// selection, the Shift anchor and the keyboard cursor by path.
 Rectangle {
     id: root
 
     required property FileActions actions
     required property FileMenus menus
-    property int anchorRow: -1 // where a Shift range starts
-    property int cursorRow: -1 // the item keyboard navigation moves from
 
     // Geometry of the view in use: items lie on a grid of `columns` columns
     // with one item every (pitchX, pitchY) in content coordinates.
     readonly property bool grid: ViewSettings.grid
     readonly property Flickable flick: grid ? gridView : list
-    readonly property bool scrolled: flick.contentY > 0 // not at its top
+    readonly property bool scrolled: flick.contentY > flick.originY // not at its top
     readonly property int columns: grid ? gridView.columns : 1
     readonly property real pitchX: grid ? gridView.cellWidth : list.width
     readonly property real pitchY: grid ? gridView.cellHeight : list.rowHeight + list.spacing
@@ -33,40 +33,19 @@ Rectangle {
     }
 
     function moveCursor(delta, extend) {
-        if (flick.count === 0)
-            return
-        const next = Math.max(0, Math.min(flick.count - 1, cursorRow < 0 ? 0 : cursorRow + delta))
-        cursorRow = next
-        if (extend && anchorRow >= 0) {
-            actions.selectRange(anchorRow, next)
-        } else {
-            anchorRow = next
-            actions.selectOnly(next)
-        }
-        flick.positionViewAtIndex(next, grid ? GridView.Contain : ListView.Contain)
+        const row = actions.moveCursor(delta, extend)
+        if (row >= 0)
+            flick.positionViewAtIndex(row, grid ? GridView.Contain : ListView.Contain)
     }
 
     function handlePress(row, button, modifiers, scenePosition) {
         takeFocus()
         if (button === Qt.RightButton) {
-            if (!actions.isSelected(row)) {
-                actions.selectOnly(row)
-                anchorRow = row
-            }
-            cursorRow = row
+            actions.grab(row)
             menus.openForSelection(scenePosition.x, scenePosition.y)
-            return
-        }
-        if ((modifiers & Qt.ShiftModifier) && anchorRow >= 0) {
-            actions.selectRange(anchorRow, row)
-        } else if (modifiers & Qt.ControlModifier) { // Cmd on macOS
-            actions.toggle(row)
-            anchorRow = row
         } else {
-            actions.selectOnly(row)
-            anchorRow = row
+            actions.click(row, modifiers)
         }
-        cursorRow = row
     }
 
     function activate(row) {
@@ -76,55 +55,16 @@ Rectangle {
 
     // Dragging an item drags the whole selection; an unselected item becomes it.
     function startDrag(row, item) {
-        if (!actions.isSelected(row)) {
-            actions.selectOnly(row)
-            anchorRow = row
-        }
+        actions.grab(row)
         App.startFileDrag(item, actions.selectedPaths)
     }
 
-    // Items dragged inside the app move, or copy with Option held. Items
-    // coming from another app are always copied, never moved out from under it.
-    function handleDrop(drop, directory) {
-        const paths = App.localPaths(drop.urls)
-        const internal = App.isOwnDrag(paths)
-        const copy = !internal || App.optionKeyHeld()
-        if (paths.length === 0 || paths.includes(directory) || (internal && !copy && directory === Folder.path)) {
-            drop.accepted = false
-            return
-        }
-        drop.accept(copy ? Qt.CopyAction : Qt.MoveAction)
-        actions.transferTo(paths, !copy, directory)
-    }
-
+    // The content starts at `originY`, not at 0: rows inserted above the rows in
+    // sight (search hits arriving) move the origin so that what is shown stays put.
     function scrollBy(pixels) {
-        const limit = Math.max(0, flick.contentHeight - flick.height)
-        flick.contentY = Math.max(0, Math.min(limit, flick.contentY + pixels))
-    }
-
-    // A point of `area` in the content coordinates of the view in use.
-    function contentPoint(point) {
-        const local = area.mapToItem(flick, point.x, point.y)
-        return Qt.point(local.x + flick.contentX, local.y + flick.contentY)
-    }
-
-    // Rows of the items a rectangle touches; `a` and `b` are opposite corners
-    // in content coordinates.
-    function rowsBetween(a, b) {
-        const rows = []
-        if (Math.max(a.x, b.x) < 0 || Math.max(a.y, b.y) < 0)
-            return rows
-        const firstColumn = Math.max(0, Math.floor(Math.min(a.x, b.x) / pitchX))
-        const lastColumn = Math.min(columns - 1, Math.floor(Math.max(a.x, b.x) / pitchX))
-        const firstLine = Math.max(0, Math.floor(Math.min(a.y, b.y) / pitchY))
-        const lastLine = Math.min(Math.ceil(flick.count / columns) - 1, Math.floor(Math.max(a.y, b.y) / pitchY))
-        for (let line = firstLine; line <= lastLine; ++line) {
-            for (let column = firstColumn; column <= lastColumn; ++column) {
-                if (line * columns + column < flick.count)
-                    rows.push(line * columns + column)
-            }
-        }
-        return rows
+        const top = flick.originY
+        const bottom = top + Math.max(0, flick.contentHeight - flick.height)
+        flick.contentY = Math.max(top, Math.min(bottom, flick.contentY + pixels))
     }
 
     Keys.onUpPressed: event => moveCursor(-columns, event.modifiers & Qt.ShiftModifier)
@@ -157,54 +97,31 @@ Rectangle {
         DropArea {
             anchors.fill: parent
             keys: ["text/uri-list"]
-            onDropped: drop => root.handleDrop(drop, Folder.path)
+            onDropped: drop => root.actions.dropInto(drop, Folder.path)
         }
 
         // Clicks on empty space.
         TapHandler {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onTapped: (point, button) => {
-                if (band.justFinished) // the release that ends a rubber band is not a click
+                if (band.justFinished)
                     return
                 root.takeFocus()
                 root.actions.clearSelection()
-                root.anchorRow = -1
-                root.cursorRow = -1
                 if (button === Qt.RightButton)
                     root.menus.openForBackground(point.scenePosition.x, point.scenePosition.y)
             }
         }
 
-        // Rubber band, started on empty space. Cmd adds to the selection.
-        DragHandler {
+        RubberBand {
             id: band
-            target: null
-            acceptedButtons: Qt.LeftButton
-            property var keep: []
-            property bool justFinished: false
-            // A drag that starts on an item moves files; only one that starts
-            // on empty space draws the band.
-            property bool onEmptySpace: false
-            readonly property bool drawing: active && onEmptySpace
-
-            onActiveChanged: {
-                if (!active) {
-                    justFinished = onEmptySpace
-                    Qt.callLater(() => band.justFinished = false)
-                    return
-                }
-                const press = root.contentPoint(centroid.pressPosition)
-                onEmptySpace = root.flick.indexAt(press.x, press.y) < 0
-                if (!onEmptySpace)
-                    return
-                root.takeFocus()
-                keep = (centroid.modifiers & Qt.ControlModifier) ? root.actions.selectedRows.slice() : []
-            }
-            onCentroidChanged: {
-                if (drawing)
-                    root.actions.setSelection(keep.concat(root.rowsBetween(root.contentPoint(centroid.pressPosition),
-                                                                           root.contentPoint(centroid.position))))
-            }
+            anchors.fill: parent
+            flick: root.flick
+            actions: root.actions
+            columns: root.columns
+            pitchX: root.pitchX
+            pitchY: root.pitchY
+            onStarted: root.takeFocus()
         }
 
         // Only the view in use has the model, so only it builds items. Dragging
@@ -219,6 +136,7 @@ Rectangle {
             clip: true
             spacing: 2
             model: root.grid ? null : Folder
+            reuseItems: true // items scrolled away serve the rows coming into sight
             focus: !root.grid
             activeFocusOnTab: true
             interactive: false
@@ -227,15 +145,16 @@ Rectangle {
             Accessible.name: qsTr("Files")
 
             delegate: FileRow {
+                id: row
                 width: ListView.view.width
                 iconSize: ViewSettings.iconSize
                 sizeColumn: root.sizeColumn
                 modifiedColumn: root.modifiedColumn
-                selected: root.actions.selectedRows.includes(index)
-                onPressed: (row, button, modifiers, scenePosition) => root.handlePress(row, button, modifiers, scenePosition)
-                onActivated: row => root.activate(row)
-                onDragRequested: (row, item) => root.startDrag(row, item)
-                onDropReceived: (directory, drop) => root.handleDrop(drop, directory)
+                selected: root.actions.selectedSet.has(row.filePath)
+                onPressed: (index, button, modifiers, scenePosition) => root.handlePress(index, button, modifiers, scenePosition)
+                onActivated: index => root.activate(index)
+                onDragRequested: (index, item) => root.startDrag(index, item)
+                onDropReceived: (directory, drop) => root.actions.dropInto(drop, directory)
             }
         }
 
@@ -253,6 +172,7 @@ Rectangle {
             cellWidth: Math.floor(width / columns)
             cellHeight: pitch
             model: root.grid ? Folder : null
+            reuseItems: true
             focus: root.grid
             activeFocusOnTab: true
             interactive: false
@@ -261,14 +181,15 @@ Rectangle {
             Accessible.name: qsTr("Files")
 
             delegate: FileCell {
+                id: cell
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
                 iconSize: ViewSettings.iconSize
-                selected: root.actions.selectedRows.includes(index)
-                onPressed: (row, button, modifiers, scenePosition) => root.handlePress(row, button, modifiers, scenePosition)
-                onActivated: row => root.activate(row)
-                onDragRequested: (row, item) => root.startDrag(row, item)
-                onDropReceived: (directory, drop) => root.handleDrop(drop, directory)
+                selected: root.actions.selectedSet.has(cell.filePath)
+                onPressed: (index, button, modifiers, scenePosition) => root.handlePress(index, button, modifiers, scenePosition)
+                onActivated: index => root.activate(index)
+                onDragRequested: (index, item) => root.startDrag(index, item)
+                onDropReceived: (directory, drop) => root.actions.dropInto(drop, directory)
             }
         }
 
@@ -277,39 +198,47 @@ Rectangle {
             onWheel: event => root.scrollBy(event.pixelDelta.y !== 0 ? -event.pixelDelta.y : -event.angleDelta.y / 2)
         }
 
-        Rectangle {
-            objectName: "rubberBand"
-            visible: band.drawing
-            x: Math.min(band.centroid.pressPosition.x, band.centroid.position.x)
-            y: Math.min(band.centroid.pressPosition.y, band.centroid.position.y)
-            width: Math.abs(band.centroid.position.x - band.centroid.pressPosition.x)
-            height: Math.abs(band.centroid.position.y - band.centroid.pressPosition.y)
-            radius: 3
-            color: Qt.alpha(Theme.accentBg, 0.2)
-            border.width: 1
-            border.color: Theme.accentBg
-        }
-
         EmptyState {
             anchors.centerIn: parent
             width: Math.min(parent.width - 48, 420)
-            visible: root.flick.count === 0
+            // While the first hits are being looked for, the searching bar says so instead.
+            visible: root.flick.count === 0 && !(Folder.searchActive && Folder.searching)
         }
     }
 
-    // A refresh rebuilds the view; keep the scroll position across it.
+    // A refresh rebuilds the view, which then starts at its top; keep the
+    // scroll position across it. The view may take the model's reset after
+    // this file does: laying it out then would make items for rows the model
+    // no longer has. The view reports its count once it has rebuilt itself,
+    // on every reset, so the position is put back from there.
     property real savedContentY: 0
+    property bool restorePending: false
+
+    function restoreScroll(view) {
+        if (!restorePending || view !== flick)
+            return
+        restorePending = false
+        flick.forceLayout()
+        flick.contentY = flick.originY + Math.max(0, Math.min(savedContentY, flick.contentHeight - flick.height))
+    }
+
     Connections {
         target: Folder
-        function onModelAboutToBeReset() { root.savedContentY = root.flick.contentY }
-        function onModelReset() {
-            root.flick.forceLayout()
-            root.flick.contentY = Math.max(0, Math.min(root.savedContentY, root.flick.contentHeight - root.flick.height))
+        function onModelAboutToBeReset() {
+            root.savedContentY = root.flick.contentY - root.flick.originY
+            root.restorePending = true
         }
         function onPathChanged() {
-            root.anchorRow = -1
-            root.cursorRow = -1
-            root.flick.contentY = 0
+            root.restorePending = false
+            root.flick.contentY = root.flick.originY
         }
+    }
+    Connections {
+        target: list
+        function onCountChanged() { root.restoreScroll(list) }
+    }
+    Connections {
+        target: gridView
+        function onCountChanged() { root.restoreScroll(gridView) }
     }
 }

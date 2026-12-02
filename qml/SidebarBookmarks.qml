@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // The user's bookmarks in the sidebar. A row can be dragged up or down to
 // reorder the list, with the other rows sliding aside. While folders are dragged over the sidebar's empty part,

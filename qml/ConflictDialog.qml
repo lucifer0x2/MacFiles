@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Asks what to do when pasted items already exist in the destination.
 // The answer applies to every conflicting item.

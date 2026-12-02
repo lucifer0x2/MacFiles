@@ -134,14 +134,33 @@ void ThemeManager::applySelection()
     emit currentChanged();
 }
 
+// The colors a theme card draws its miniature window with.
+QVariantMap ThemeManager::previewOf(const ThemeData &theme) const
+{
+    const ThemeData full = resolved(theme);
+    QVariantMap preview;
+    for (const char *token : {"window_bg", "window_fg", "headerbar_bg", "sidebar_bg", "accent_bg", "border"})
+        preview.insert(QLatin1String(token), full.colors.value(QLatin1String(token)));
+    return preview;
+}
+
+// The themes Automatic uses are the ones carrying the built-in names, so an
+// override of a built-in theme shows here too.
+QVariantMap ThemeManager::automaticPreview() const
+{
+    QVariantMap result;
+    if (const ThemeData *light = find(kLightName))
+        result.insert(QStringLiteral("light"), previewOf(*light));
+    if (const ThemeData *dark = find(kDarkName))
+        result.insert(QStringLiteral("dark"), previewOf(*dark));
+    return result;
+}
+
 QVariantList ThemeManager::themes() const
 {
     QVariantList list;
     for (const ThemeData &theme : m_themes) {
-        const ThemeData full = resolved(theme);
-        QVariantMap preview;
-        for (const char *token : {"window_bg", "window_fg", "headerbar_bg", "sidebar_bg", "accent_bg", "border"})
-            preview.insert(QLatin1String(token), full.colors.value(QLatin1String(token)));
+        const QVariantMap preview = previewOf(theme);
         list.append(QVariantMap{
             {QStringLiteral("name"), theme.name},
             {QStringLiteral("author"), theme.author},

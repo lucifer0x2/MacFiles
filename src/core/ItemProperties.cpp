@@ -1,6 +1,7 @@
 #include "ItemProperties.h"
 
 #include "FileIcons.h"
+#include "FileSystem.h"
 
 #include <QCoreApplication>
 #include <QDirIterator>
@@ -30,24 +31,45 @@ QString accessOf(const QFileInfo &info)
     return info.isWritable() ? QStringLiteral("Write-only") : QStringLiteral("None");
 }
 
+ItemProperties::ImageSizeFunction &imageSizeFunction()
+{
+    static ItemProperties::ImageSizeFunction function;
+    return function;
+}
+
+QString pixels(int count)
+{
+    return count == 1 ? QStringLiteral("1 pixel") : QStringLiteral("%1 pixels").arg(QLocale().toString(count));
+}
+
 } // namespace
+
+void ItemProperties::setImageSizeFunction(ImageSizeFunction function)
+{
+    imageSizeFunction() = std::move(function);
+}
 
 ItemProperties::ItemProperties(QObject *parent) : QObject(parent) {}
 
 ItemProperties::~ItemProperties()
 {
-    if (m_cancel)
-        *m_cancel = true;
+    cancel();
 }
 
-void ItemProperties::setPaths(const QStringList &paths)
+void ItemProperties::cancel()
 {
     if (m_cancel)
         *m_cancel = true;
     m_cancel.reset();
+}
+
+void ItemProperties::setPaths(const QStringList &paths)
+{
+    cancel();
     m_paths = paths;
     m_title = m_iconName = m_thumbnail = m_kind = m_location = m_modified = m_created = m_accessed = m_access = QString();
     m_bytes = m_inside = 0;
+    m_imageSize = QSize();
     m_busy = m_hasFolders = false;
 
     static const QMimeDatabase types;
@@ -57,7 +79,7 @@ void ItemProperties::setPaths(const QStringList &paths)
         if (info.isDir() && !info.isSymLink())
             folders.append(path);
         else
-            m_bytes += info.size();
+            m_bytes += fs::ownSize(info); // a link counts as itself, not its target
     }
     m_hasFolders = !folders.isEmpty();
 
@@ -67,8 +89,11 @@ void ItemProperties::setPaths(const QStringList &paths)
         const QMimeType type = folder ? QMimeType() : types.mimeTypeForFile(info);
         m_title = info.fileName().isEmpty() ? info.absoluteFilePath() : info.fileName();
         m_iconName = iconNameFor(info, type);
-        if (!folder && type.name().startsWith(QLatin1String("image/")))
+        if (!folder && type.name().startsWith(QLatin1String("image/"))) {
             m_thumbnail = QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/') + info.absoluteFilePath();
+            if (imageSizeFunction())
+                m_imageSize = imageSizeFunction()(info.absoluteFilePath());
+        }
         m_kind = folder ? QStringLiteral("Folder") : type.comment();
         m_modified = date(info.lastModified());
         m_created = date(info.birthTime());
@@ -100,7 +125,7 @@ void ItemProperties::count(const QStringList &folders)
                 const QFileInfo info = walk.nextFileInfo();
                 ++items;
                 if (!info.isDir() || info.isSymLink())
-                    bytes += info.size();
+                    bytes += fs::ownSize(info);
             }
         }
         QMetaObject::invokeMethod(qApp, [self, cancel, bytes, items] {
@@ -119,6 +144,16 @@ QString ItemProperties::size() const
     if (m_paths.isEmpty())
         return {};
     return m_busy ? QStringLiteral("Calculating…") : QLocale().formattedDataSize(m_bytes);
+}
+
+QString ItemProperties::imageWidth() const
+{
+    return m_imageSize.isValid() ? pixels(m_imageSize.width()) : QString();
+}
+
+QString ItemProperties::imageHeight() const
+{
+    return m_imageSize.isValid() ? pixels(m_imageSize.height()) : QString();
 }
 
 QString ItemProperties::contents() const

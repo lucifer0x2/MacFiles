@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // The path bar as a text field: type a location and press Return to go there.
 // Escape, or a click elsewhere, leaves the folder as it is.

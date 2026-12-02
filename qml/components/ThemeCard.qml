@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // One selectable theme: a miniature window in the theme's own colors, its
 // name and where it comes from.
@@ -30,23 +30,27 @@ Item {
         border.color: root.selected ? Theme.accentBg : Theme.border
         scale: tap.pressed ? 0.97 : hover.hovered ? 1.02 : 1
 
-        Behavior on scale { NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic } }
+        // As StateLayer: the feedback appears at once, only the return eases.
+        Behavior on scale {
+            enabled: !hover.hovered && !tap.pressed
+            NumberAnimation { duration: Theme.durationHover; easing.type: Easing.OutCubic }
+        }
 
         Rectangle {
             id: mini
             anchors.fill: parent
             anchors.margins: 5
-            radius: Theme.radiusCard - 4
+            radius: Math.max(0, frame.radius - anchors.margins) // concentric with the frame
             clip: true
             color: root.preview ? root.preview.window_bg : Theme.windowBg
 
-            // Automatic: light half and dark half.
+            // Automatic: the window colors of the light and the dark theme it switches between.
             Rectangle {
                 visible: !root.preview
                 width: parent.width / 2
                 height: parent.height
                 radius: parent.radius
-                color: "#fafafb"
+                color: ThemeManager.automaticPreview.light?.window_bg ?? Theme.windowBg
             }
             Rectangle {
                 visible: !root.preview
@@ -54,7 +58,7 @@ Item {
                 width: parent.width / 2
                 height: parent.height
                 radius: parent.radius
-                color: "#222226"
+                color: ThemeManager.automaticPreview.dark?.window_bg ?? Theme.windowBg
             }
 
             Rectangle {
@@ -77,7 +81,7 @@ Item {
                 y: 28
                 width: parent.width * 0.68 - 16
                 height: 12
-                radius: 4
+                radius: Theme.radiusSmall
                 color: root.preview ? root.preview.accent_bg : "transparent"
             }
             Rectangle {
@@ -86,7 +90,7 @@ Item {
                 y: 48
                 width: parent.width * 0.4
                 height: 5
-                radius: 2.5
+                radius: height / 2
                 opacity: 0.5
                 color: root.preview ? root.preview.window_fg : "transparent"
             }

@@ -18,6 +18,8 @@
 #include <QPointer>
 #include <QUrl>
 
+#include <algorithm>
+
 AppController::AppController(QObject *parent) : QObject(parent)
 {
     m_releasePoll.setInterval(30);
@@ -117,7 +119,7 @@ void AppController::startFileDrag(QQuickItem *item, const QStringList &paths)
         QQuickWindow *window = item->window();
         const QRectF itemRect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
         const bool started = platform::beginFileDrag(window, itemRect, makeDragImage(grab->image()), paths,
-                                                     [this] { m_sessions = qMax(0, m_sessions - 1); });
+                                                     [this] { m_sessions = std::max(0, m_sessions - 1); });
         if (!started)
             return;
         ++m_sessions;

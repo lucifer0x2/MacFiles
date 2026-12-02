@@ -7,6 +7,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace theme;
 
 namespace {
@@ -57,6 +59,60 @@ private slots:
             for (const NumberToken &token : numberTokens())
                 QVERIFY2(manager.metrics().contains(token.name), qPrintable(name + " lacks " + token.name));
         }
+    }
+
+    // Tokens added after format 1 shipped: the built-in themes define them, and a
+    // user theme written before them still loads and gets the built-in values.
+    void laterTokensComeFromTheBuiltinTheme()
+    {
+        QVERIFY(colorTokens().contains("rubberband_bg"));
+        const QStringList metrics{"radius_small", "duration_toast"};
+        for (const QString &name : metrics) {
+            QVERIFY2(std::any_of(numberTokens().cbegin(), numberTokens().cend(),
+                                 [&name](const NumberToken &token) { return token.name == name; }),
+                     qPrintable(name));
+        }
+
+        QTemporaryDir dir;
+        writeFile(dir.filePath("old.json"),
+                  "{\"formatVersion\":1,\"name\":\"Old\",\"appearance\":\"light\",\"colors\":{\"accent_bg\":\"#ff0000\"},"
+                  "\"metrics\":{\"radius_button\":4}}");
+        ThemeManager manager(dir.path());
+        QVERIFY2(manager.problems().isEmpty(), qPrintable(manager.problems().join('\n')));
+
+        manager.select(ThemeManager::kLightName);
+        const QVariant builtinFill = manager.colors().value("rubberband_bg");
+        const QVariantMap builtinMetrics = manager.metrics();
+        QCOMPARE(builtinFill.value<QColor>(), QColor(53, 132, 228, 51));
+        QCOMPARE(builtinMetrics.value("radius_small").toDouble(), 3.0);
+        QCOMPARE(builtinMetrics.value("duration_toast").toDouble(), 5000.0);
+
+        manager.select("Old");
+        QCOMPARE(manager.currentName(), QString("Old"));
+        QCOMPARE(manager.colors().value("rubberband_bg"), builtinFill);
+        QCOMPARE(manager.metrics().value("radius_small"), builtinMetrics.value("radius_small"));
+        QCOMPARE(manager.metrics().value("duration_toast"), builtinMetrics.value("duration_toast"));
+        QCOMPARE(manager.metrics().value("radius_button").toDouble(), 4.0);
+
+        manager.select(ThemeManager::kDarkName);
+        QCOMPARE(manager.colors().value("rubberband_bg").value<QColor>(), QColor(53, 132, 228, 51));
+    }
+
+    // "Automatic" shows the window colors of the themes it switches between,
+    // including a user theme that replaces one of them.
+    void automaticPreviewFollowsTheBuiltinNames()
+    {
+        QTemporaryDir dir;
+        ThemeManager manager(dir.path());
+        QVariantMap preview = manager.automaticPreview();
+        QCOMPARE(preview.value("light").toMap().value("window_bg").value<QColor>(), QColor(0xfa, 0xfa, 0xfb));
+        QCOMPARE(preview.value("dark").toMap().value("window_bg").value<QColor>(), QColor(0x22, 0x22, 0x26));
+
+        writeFile(dir.filePath("override.json"), themeJson("Adwaita Dark", "dark", "{\"window_bg\":\"#123456\"}"));
+        manager.reload();
+        preview = manager.automaticPreview();
+        QCOMPARE(preview.value("dark").toMap().value("window_bg").value<QColor>(), QColor(0x12, 0x34, 0x56));
+        QCOMPARE(preview.value("light").toMap().value("window_bg").value<QColor>(), QColor(0xfa, 0xfa, 0xfb));
     }
 
     void rejectsBrokenFiles()

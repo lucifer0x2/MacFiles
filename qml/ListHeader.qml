@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Column titles of the list view. A click sorts by the column; a second
 // click reverses the order.

@@ -1,7 +1,6 @@
 #include "Places.h"
 
 #include <QDir>
-#include <QStandardPaths>
 
 namespace core {
 
@@ -15,19 +14,22 @@ QVariantList standardPlaces(const QString &home)
     struct Place {
         const char *name;
         const char *icon;
-        QStandardPaths::StandardLocation location;
+        const char *folder; // inside the home folder; empty for the home folder itself
     };
     static const Place places[] = {
-        {"Home", "user-home-symbolic", QStandardPaths::HomeLocation},
-        {"Desktop", "user-desktop-symbolic", QStandardPaths::DesktopLocation},
-        {"Documents", "folder-documents-symbolic", QStandardPaths::DocumentsLocation},
-        {"Downloads", "folder-download-symbolic", QStandardPaths::DownloadLocation},
-        {"Pictures", "folder-pictures-symbolic", QStandardPaths::PicturesLocation},
+        {"Home", "user-home-symbolic", ""},
+        {"Desktop", "user-desktop-symbolic", "Desktop"},
+        {"Documents", "folder-documents-symbolic", "Documents"},
+        {"Downloads", "folder-download-symbolic", "Downloads"},
+        {"Pictures", "folder-pictures-symbolic", "Pictures"},
     };
 
     QVariantList list;
     for (const Place &place : places) {
-        const QString path = QStandardPaths::writableLocation(place.location);
+        // From `home`, not QStandardPaths: on macOS that always answers for the logged-in
+        // user, so a test instance with a home folder of its own would list the real ones.
+        // The folders keep these English names on disk; Finder only shows them translated.
+        const QString path = *place.folder ? QDir(home).filePath(QString::fromLatin1(place.folder)) : QDir::cleanPath(home);
         if (path.isEmpty() || !QDir(path).exists())
             continue;
         list.append(QVariantMap{{QStringLiteral("name"), QString::fromLatin1(place.name)},

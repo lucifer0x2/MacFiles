@@ -25,7 +25,7 @@ public:
     QVariantList list() const { return m_list; }
 
     // Unmounts the volume at `path` in the background; `ejected` or
-    // `ejectFailed` follows.
+    // `ejectFailed` follows, unless this object is destroyed first.
     Q_INVOKABLE void eject(const QString &path);
     Q_INVOKABLE void refresh();
 

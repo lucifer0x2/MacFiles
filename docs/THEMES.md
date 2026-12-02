@@ -1,7 +1,7 @@
 # Themes
 
 A theme is one JSON file. The app ships two (`themes/adwaita-light.json`,
-`themes/adwaita-dark.json`) and reads the user's own from `~/.nautilus/themes/` every time it
+`themes/adwaita-dark.json`) and reads the user's own from `~/.macfiles/themes/` every time it
 starts. **View ▸ Reload Themes** or the Reload button in Settings reads the folder again without
 restarting.
 
@@ -10,7 +10,7 @@ appearance and uses the themes named `Adwaita Light` and `Adwaita Dark`.
 
 ## Writing a theme
 
-Save a file such as `~/.nautilus/themes/nord.json`:
+Save a file such as `~/.macfiles/themes/nord.json`:
 
 ```json
 {
@@ -67,6 +67,7 @@ Names follow libadwaita where it has an equivalent.
 | `destructive` | Errors and destructive actions. |
 | `border` | Separators and outlines. |
 | `shade` | Dimming behind dialogs. Use a translucent color. |
+| `rubberband_bg` | Fill of the rubber band that selects files by dragging. Use a translucent color; the built-in themes take `accent_bg` at 20 %, so set it too when you change `accent_bg`. |
 | `hover_bg`, `active_bg`, `selected_bg` | Overlays for hovered, pressed and selected controls. Use translucent colors. |
 
 ### Metric tokens
@@ -76,12 +77,14 @@ Names follow libadwaita where it has an equivalent.
 | `radius_button` | 0–24 | Corner radius of buttons and the path bar, in points. |
 | `radius_row` | 0–24 | Corner radius of list and sidebar rows. |
 | `radius_card` | 0–32 | Corner radius of cards. |
-| `duration_hover` | 0–2000 | Fade-out of hover and press feedback, and dialog and toast transitions, in milliseconds. Hover, press and selection always appear at once. |
+| `radius_small` | 0–12 | Corner radius of small shapes: the rubber band, details of the theme previews. |
+| `duration_hover` | 0–2000 | Fade-out of hover and press feedback, dialog and toast transitions and other short movements (the progress bar), in milliseconds. Hover, press and selection always appear at once. |
 | `duration_theme` | 0–2000 | Cross-fade when the theme changes, in milliseconds. `0` switches instantly. |
+| `duration_toast` | 1000–60000 | How long a message at the bottom of the view stays, in milliseconds. |
 
 ## Loading rules
 
-- Only `*.json` files directly inside `~/.nautilus/themes/` are read, in file-name order.
+- Only `*.json` files directly inside `~/.macfiles/themes/` are read, in file-name order.
   Subfolders are ignored. Files over 256 KB are skipped.
 - **Overriding a built-in theme:** a user theme whose `name` equals a built-in name replaces it.
   Names are compared without regard to case. The replacement still inherits missing tokens from
@@ -101,5 +104,6 @@ Names follow libadwaita where it has an equivalent.
   selection: `ThemeManager`. QML reads tokens only through the `Theme` singleton
   (`qml/Theme.qml`), which also animates color changes.
 - Adding a token: add it to `ThemeTokens.cpp`, both built-in themes, `qml/Theme.qml` and the
-  tables above. `tests/tst_theme.cpp` fails when a built-in theme lacks a token.
+  tables above. `tests/tst_theme.cpp` fails when a built-in theme lacks a token. A new token is
+  not a format change: files written without it still load and take it from the built-in theme.
 - Changing the file format: bump `kFormatVersion`, keep reading version 1, update this document.

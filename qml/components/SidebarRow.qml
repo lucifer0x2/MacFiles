@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // One place in the sidebar. `action` names an icon for a button at the row's
 // end, such as Eject.
@@ -35,7 +35,8 @@ Rectangle {
 
     StateLayer {
         hovered: (hover.hovered || dropArea.containsDrag || root.emphasized) && !root.selected
-        pressed: tap.pressed
+        // A press on the action button is the button's, not the row's.
+        pressed: tap.pressed && !actionButton.pressed
     }
 
     Icon {

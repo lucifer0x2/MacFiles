@@ -6,20 +6,82 @@ history and the docs, not here.
 
 | # | Group | Items | Status |
 | --- | --- | --- | --- |
-| 1 | File operations | Open with the default app, copy/cut/paste, rename, move to Trash, new folder, undo/redo, conflict dialog, progress | Done, except progress within a single large item |
+| 1 | File operations | Open with the default app, copy/cut/paste, rename, move to Trash, new folder, undo/redo, conflict dialog, progress | Done, except progress within a single large item and cancelling a running operation |
 | 2 | Selection and interaction | Multiple selection (Shift/Cmd, rubber band), context menus, drag and drop, keyboard navigation | Done, except auto-scroll while dragging near an edge |
 | 3 | Views | Grid view, thumbnails, zoom, column sorting, hidden files, icons per file type | Done, except thumbnails for anything but images, and zoom by pinch or Cmd-scroll |
 | 4 | Navigation | Clickable path bar and typed locations, tabs, multiple windows, Recent, Starred, Trash, volumes and network, bookmarks | In progress. Done: clickable path bar, typed locations, Trash (browse, restore of own items, empty), File System, volumes with eject, bookmarks. Left: tabs, multiple windows, Recent, Starred, network |
-| 5 | Search | Port of the upstream search engine (query, hit ranking, `simple` and `model` providers): recursive search, filters by date and type. No Spotlight. | Not started |
-| 6 | Other | Properties window, Open With, compress/extract, batch rename, Quick Look | In progress: Properties shows type, size, contents, parent folder, dates and access; changing permissions and volume usage are left |
+| 5 | Search | Upstream's search design (query, hit ranking, current-folder and recursive providers): recursive search, filters by date and type. No Spotlight. | In progress. Done: recursive search with fd as the walker, accent-insensitive matching with word-start ranking, upstream relevance, type and period filters, folder under each hit in the list view. Left: custom date range, a Stop button on the searching bar, sorting hits by a column, a faster walker of our own |
+| 6 | Other | Properties window, compress/extract, batch rename | In progress: Properties shows type, size, contents, parent folder, dates and access; changing permissions and volume usage are left |
 | 7 | macOS adaptation | Bundles (`.app` and other packages) show their own icon, open on double-click, and offer "Show Package Contents" in the context menu; further Finder conventions found along the way | Not started |
 | 8 | Polish | Adwaita Sans font, translations, app icon, signed `.app` packaging | Not started |
+| 9 | Folder access | Builds signed with a stable identity so macOS keeps granted folder access; Full Disk Access asked once, with a check and a guide page | Not started |
+| 10 | Open With and Terminal | Open With list and chooser, "always open with" (default app per type), Open in Terminal with a chosen terminal app, a Settings page for both | Not started |
+| 11 | Preview | Space bar preview inside the window: fast stepping through large image batches, video and audio, PDF, text; Quick Look for everything else | Not started |
+| 12 | Theming | Import GNOME (libadwaita) color themes, freedesktop icon themes, an icon theme picker next to the color theme; colors and icons only, no GTK CSS (user, 2026-12-02) | Not started |
+| 13 | Liquid Glass | macOS 26+ glass material for the sidebar and header bar, switched on and off in Settings | Not started; needs a spike first |
 
 ## Notes per group
 
 - **1–2** are built together: operations need selection and a context menu to be usable.
-- **5** is a derivative of upstream GPL code (`src/nautilus-search-engine*.c`, `nautilus-query.c`,
-  `nautilus-search-hit.c`). Content search upstream depends on LocalSearch, which does not exist
+- **5** follows upstream GPL code (`src/nautilus-search-engine*.c`, `nautilus-query.c`,
+  `nautilus-search-hit.c`) for its design and relevance; walking is done by fd and names are
+  matched by our own `NameMatcher` (see `docs/ARCHITECTURE.md`, Search). Content search upstream depends on LocalSearch, which does not exist
   on macOS; a content provider is out of scope until someone designs an index.
 - **7** covers behavior that differs from Linux because of the platform, not styling. Until it
   is done a bundle behaves like a plain folder.
+- **1, cancel**: `QFile::copy` cannot stop inside a file, so a cross-volume move of a large
+  file cannot be cancelled and its progress stays at 0 until it ends. Plan: copy in chunks (or
+  `copyfile(3)` with its progress callback, behind a function the platform layer injects, like
+  the Trash), check a cancel flag per chunk, report bytes; the copy already goes to a temporary
+  name, so cancelling only removes that. A Cancel button on the progress bar.
+- **9** (feasibility: high, small; can go before 4–8). The repeated prompts for Desktop,
+  Documents, Downloads and volumes are macOS's Files and Folders protection. Grants belong to
+  the app's code signature; builds are signed ad hoc, so every build is a new app and loses
+  them. Sign each build with one stable identity (an Apple Development certificate, or a local
+  self-signed code-signing certificate) and grants survive rebuilds. "Ask once" means Full Disk
+  Access: no API can request it, so the app checks for it (reading a protected path) and opens
+  System Settings at Privacy & Security ▸ Full Disk Access with a short guide, as other file
+  managers do. Without it the per-folder prompts stay.
+- **10** (feasibility: high, medium). `NSWorkspace` gives the apps that can open a file
+  (`URLsForApplicationsToOpenURL:`), the default one, opening with a chosen app, and changing
+  the default per type (`setDefaultApplicationAtURL:toOpenContentTypeOfFileAtURL:`, macOS 12+).
+  Rules: offer only apps LaunchServices lists, never run a file directly, leave Gatekeeper and
+  quarantine to the system, confirm a default change and list changed defaults in Settings so
+  they can be reverted. Open in Terminal opens the folder in the chosen terminal; each terminal
+  app needs its own launch recipe (Terminal and iTerm2 accept a folder, others may need
+  arguments). Upstream reference: the Open With dialog and the terminal extension.
+- **11** (feasibility: high for images, PDF and text; medium for video; other types only
+  through Quick Look). Upstream's equivalent is Sushi. Images are decoded downsampled to the
+  screen size with ImageIO (`CGImageSourceCreateThumbnailAtIndex` with a max pixel size) on
+  worker threads, with the next and previous items prefetched and a memory-bounded cache; that is
+  what keeps a batch of 4K or RAW photos smooth. Video and audio through AVFoundation or Qt
+  Multimedia, PDF through PDFKit or Qt PDF, text and Markdown in QML. Anything else opens in the
+  system Quick Look panel (`QLPreviewPanel`), which any app may host. Thumbnails for non-image
+  types (group 3) can share the work through `QLThumbnailGenerator`.
+- **12** (feasibility: high for colors and icons; GTK widget CSS cannot be used). Themes for
+  libadwaita apps are mostly `@define-color` overrides of Adwaita's named colors in
+  `gtk-4.0/gtk.css`, and our color tokens are those names; an importer (in the app, "Import
+  GNOME Theme…", or a small tool, not Python) maps them to a theme file and drops rules it cannot
+  use. Icon themes follow the freedesktop Icon Theme spec (`index.theme`, inheritance, sized and
+  scalable folders); icons are already looked up by freedesktop name, so a loader for themes in
+  `~/.macfiles/icons/` with fallback to the bundled Adwaita icons fits. Users install third-party
+  themes themselves; the app ships only Adwaita. Naming an icon theme in a theme file is a
+  format change (see the Theme file rule in `AGENTS.md`).
+- **13** (feasibility: medium; spike first). The material is AppKit's `NSGlassEffectView`
+  (macOS 26+, in the current SDK). Qt 6.12 has no glass support, and QML draws the whole window
+  in one Metal layer, so only native parts (window buttons, the `NSToolbar` from
+  `WindowChrome.mm`, the menu bar) get glass from the system. Options:
+  1. *Native glass under a transparent QML area* (recommended): put an `NSGlassEffectView`
+     below the Qt view, make the Qt Quick window transparent and leave the sidebar and header
+     bar see-through in glass mode. Real system material, Reduce Transparency handled by the
+     system, events stay with QML because the glass is underneath. The spike checks that Qt's
+     Metal layer composites correctly over it and how the glass looks there.
+  2. *Glass views hosting separate Qt Quick views* (embedding a `QWindow`'s `NSView` in the
+     glass view's `contentView`): glass that refracts the app's own content, as in Finder, but
+     several scene graphs per window break drag and drop, focus and overlays across them. Only
+     if option 1 falls short.
+  3. *A QML imitation* (backdrop blur and edge highlight with `MultiEffect`/shaders): works on
+     every macOS version and is themeable, but it is not the system material and costs GPU time
+     while scrolling (measure with `bench_scroll`).
+  The Settings switch appears only on macOS 26+; glass mode needs translucent sidebar and header
+  colors, which means new tokens or a per-theme glass variant (a theme format change).

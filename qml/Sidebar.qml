@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // Left pane. Its header holds the native window buttons (drawn by macOS on
 // the left) and the Search button on the right; there is no title.
@@ -190,14 +189,14 @@ Rectangle {
             y: 32
             width: parent.width - 32
             height: 6
-            radius: 3
+            radius: height / 2 // a pill, as libadwaita's progress bar
             color: Theme.hoverBg
             Rectangle {
                 width: parent.width * FileOps.progress
                 height: parent.height
-                radius: 3
+                radius: height / 2
                 color: Theme.accentBg
-                Behavior on width { NumberAnimation { duration: 100 } }
+                Behavior on width { NumberAnimation { duration: Theme.durationHover } }
             }
         }
     }

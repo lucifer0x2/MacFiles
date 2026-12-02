@@ -1,5 +1,5 @@
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Modal card over the window, in the style of an Adwaita dialog. Fill the
 // parent with it; content goes in as children and is laid out in a column.

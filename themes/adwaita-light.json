@@ -24,13 +24,16 @@
     "hover_bg": "rgba(0, 0, 6, 0.07)",
     "active_bg": "rgba(0, 0, 6, 0.16)",
     "selected_bg": "rgba(0, 0, 6, 0.10)",
-    "shade": "rgba(0, 0, 6, 0.25)"
+    "shade": "rgba(0, 0, 6, 0.25)",
+    "rubberband_bg": "rgba(53, 132, 228, 0.2)"
   },
   "metrics": {
     "radius_button": 9,
     "radius_row": 6,
     "radius_card": 12,
+    "radius_small": 3,
     "duration_hover": 100,
-    "duration_theme": 250
+    "duration_theme": 250,
+    "duration_toast": 5000
   }
 }

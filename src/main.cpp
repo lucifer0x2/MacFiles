@@ -10,6 +10,7 @@
 #include "theme/ThemeManager.h"
 
 #include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QSettings>
@@ -17,19 +18,44 @@
 
 #include <memory>
 
+namespace {
+
+// The app was called Nautilus until 2026-12. Its settings and user themes are
+// copied once, the first time MacFiles starts with none of its own; the old
+// ones are left as they are.
+void carryOverFromOldName(QSettings &settings, const QString &themesDir)
+{
+    if (settings.allKeys().isEmpty()) {
+        const QSettings old(QStringLiteral("nautilus-macos"), QStringLiteral("Nautilus"));
+        for (const QString &key : old.allKeys())
+            settings.setValue(key, old.value(key));
+    }
+    const QDir oldThemes(QDir::homePath() + QStringLiteral("/.nautilus/themes"));
+    if (QDir(themesDir).exists() || !oldThemes.exists())
+        return;
+    QDir().mkpath(themesDir);
+    for (const QString &name : oldThemes.entryList({QStringLiteral("*.json")}, QDir::Files))
+        QFile::copy(oldThemes.filePath(name), QDir(themesDir).filePath(name));
+}
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    QGuiApplication::setOrganizationName(QStringLiteral("nautilus-macos"));
-    QGuiApplication::setApplicationName(QStringLiteral("Nautilus"));
+    QGuiApplication::setOrganizationName(QStringLiteral("MacFiles"));
+    QGuiApplication::setApplicationName(QStringLiteral("MacFiles"));
 
     // macOS keeps preferences per user, not under HOME. A test instance names
     // a file of its own so it does not change the user's settings.
-    const QString settingsFile = qEnvironmentVariable("NAUTILUS_SETTINGS");
+    const QString settingsFile = qEnvironmentVariable("MACFILES_SETTINGS");
     const std::unique_ptr<QSettings> ownSettings(settingsFile.isEmpty() ? new QSettings
                                                                          : new QSettings(settingsFile, QSettings::IniFormat));
     QSettings &settings = *ownSettings;
-    theme::ThemeManager themes(QDir::homePath() + QStringLiteral("/.nautilus/themes"), &settings);
+    const QString themesDir = QDir::homePath() + QStringLiteral("/.macfiles/themes");
+    if (settingsFile.isEmpty())
+        carryOverFromOldName(settings, themesDir);
+    theme::ThemeManager themes(themesDir, &settings);
     const QStyleHints *hints = QGuiApplication::styleHints();
     themes.setSystemDark(hints->colorScheme() == Qt::ColorScheme::Dark);
     QObject::connect(hints, &QStyleHints::colorSchemeChanged, &themes, [&themes](Qt::ColorScheme scheme) {
@@ -37,6 +63,8 @@ int main(int argc, char *argv[])
     });
 
     core::FolderModel folder;
+    // fd ships next to the app binary (Contents/MacOS).
+    folder.setSearchProgram(QCoreApplication::applicationDirPath() + QStringLiteral("/fd"));
     core::FileOperations operations;
     FileClipboard clipboard;
     AppController controller;
@@ -50,6 +78,6 @@ int main(int argc, char *argv[])
     installImageProviders(&engine);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("Nautilus", "Main");
+    engine.loadFromModule("MacFiles", "Main");
     return QGuiApplication::exec();
 }

@@ -1,6 +1,5 @@
 import QtQuick
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // What is known about the selected items, or about the current folder: the
 // Properties window of upstream, as a card over the window.
@@ -14,7 +13,9 @@ DialogCard {
 
     title: details.title
     onDismissed: open = false
-    onOpenChanged: if (!open) details.paths = [] // stops a count still running
+    // Stops a count still running and keeps what is shown, so the card does
+    // not go blank while it fades out. show() sets new paths, which restarts.
+    onOpenChanged: if (!open) details.cancel()
 
     ItemProperties { id: details }
 
@@ -35,6 +36,8 @@ DialogCard {
                 { label: qsTr("Type"), value: details.kind },
                 { label: qsTr("Contents"), value: details.contents },
                 { label: qsTr("Size"), value: details.size },
+                { label: qsTr("Width"), value: details.imageWidth },
+                { label: qsTr("Height"), value: details.imageHeight },
                 { label: qsTr("Parent Folder"), value: details.location },
                 { label: qsTr("Modified"), value: details.modified },
                 { label: qsTr("Created"), value: details.created },

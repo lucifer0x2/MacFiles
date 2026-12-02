@@ -21,6 +21,8 @@ class ThemeManager : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList themes READ themes NOTIFY themesChanged)
     Q_PROPERTY(QStringList problems READ problems NOTIFY themesChanged)
+    // What "Automatic" switches between: {light, dark}, each a preview as in `themes`.
+    Q_PROPERTY(QVariantMap automaticPreview READ automaticPreview NOTIFY themesChanged)
     Q_PROPERTY(QString selection READ selection WRITE select NOTIFY selectionChanged)
     Q_PROPERTY(QString currentName READ currentName NOTIFY currentChanged)
     Q_PROPERTY(bool dark READ isDark NOTIFY currentChanged)
@@ -39,6 +41,7 @@ public:
 
     QVariantList themes() const;
     QStringList problems() const { return m_problems; }
+    QVariantMap automaticPreview() const;
     QString selection() const { return m_selection; } // empty = follow the system
     QString currentName() const { return m_current.name; }
     bool isDark() const { return m_current.dark; }
@@ -62,6 +65,7 @@ signals:
 private:
     const ThemeData *find(const QString &name) const;
     ThemeData resolved(const ThemeData &theme) const;
+    QVariantMap previewOf(const ThemeData &theme) const;
     void applySelection();
 
     QString m_userDirectory;

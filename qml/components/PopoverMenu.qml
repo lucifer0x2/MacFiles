@@ -1,11 +1,14 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import Nautilus
+import MacFiles
 
 // Context menu drawn by the app, in the style of an Adwaita popover menu, so
 // it follows the theme and can show icons (native macOS menus opened through
 // Qt show none). Fill the window content with it and call show().
 //
-// An entry is { text, icon, enabled, run } or { separator: true }.
+// An entry is { text, icon, enabled, run } or { separator: true }; an entry
+// without `enabled` can be chosen.
 Item {
     id: root
 
@@ -30,18 +33,25 @@ Item {
         open = false
     }
 
+    function usable(entry) {
+        return !!entry && !entry.separator && entry.enabled !== false
+    }
+
     function trigger(entry) {
-        if (!entry || entry.separator || !entry.enabled)
+        if (!usable(entry))
             return
         close()
         entry.run()
     }
 
-    // Moves the keyboard highlight to the next entry that can be chosen.
+    // Moves the keyboard highlight to the next entry that can be chosen. With
+    // nothing highlighted, Down starts at the first entry and Up at the last.
     function step(delta) {
-        for (let i = 1; i <= entries.length; ++i) {
-            const next = (current + delta * i + entries.length * i) % entries.length
-            if (!entries[next].separator && entries[next].enabled) {
+        const count = entries.length
+        const from = current >= 0 ? current : delta > 0 ? -1 : count
+        for (let i = 1; i <= count; ++i) {
+            const next = ((from + delta * i) % count + count) % count
+            if (usable(entries[next])) {
                 current = next
                 return
             }
@@ -99,23 +109,24 @@ Item {
                     id: slot
                     required property var modelData
                     required property int index
-                    readonly property bool usable: !modelData.separator && modelData.enabled
+                    readonly property bool usable: root.usable(modelData)
 
                     width: column.width
                     height: modelData.separator ? 9 : 32
 
                     Rectangle {
                         visible: !!slot.modelData.separator
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: slot.verticalCenter
                         x: 6
-                        width: parent.width - 12
+                        width: slot.width - 12
                         height: 1
                         color: Theme.border
                     }
 
                     Rectangle {
+                        id: entryItem
                         visible: !slot.modelData.separator
-                        anchors.fill: parent
+                        anchors.fill: slot
                         radius: Theme.radiusRow
                         color: "transparent"
                         opacity: slot.usable ? 1 : 0.4
@@ -131,16 +142,16 @@ Item {
                         Icon {
                             id: glyph
                             x: 10
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: entryItem.verticalCenter
                             name: slot.modelData.icon ?? ""
                             color: Theme.popoverFg
                         }
                         Text {
                             anchors.left: glyph.right
                             anchors.leftMargin: 10
-                            anchors.right: parent.right
+                            anchors.right: entryItem.right
                             anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: entryItem.verticalCenter
                             text: slot.modelData.text ?? ""
                             color: Theme.popoverFg
                             font.pixelSize: Theme.fontSize
@@ -149,7 +160,7 @@ Item {
 
                         HoverHandler {
                             id: hover
-                            onHoveredChanged: if (hovered) root.current = -1
+                            onHoveredChanged: if (hover.hovered) root.current = -1
                         }
                         TapHandler {
                             id: tap

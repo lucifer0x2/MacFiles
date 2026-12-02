@@ -1,21 +1,27 @@
 import QtQml
 import QtQuick
 import Qt.labs.platform as Platform
-import Nautilus
-import Nautilus.Native
+import MacFiles
 
 // The system menu bar. It replaces the hamburger menu of the GNOME header bar.
 Platform.MenuBar {
     id: root
 
     required property FileActions actions
-    // True while a text field or a dialog has the keyboard: file shortcuts
-    // such as Cmd+C must then reach the text field instead.
-    property bool blocked: false
+    // True while a dialog or menu is up over the window: nothing may then act
+    // on what it covers (Cmd+[ during New Folder would change the folder the
+    // dialog creates in).
+    property bool modal: false
+    // Also true while a text field has the keyboard: file shortcuts such as
+    // Cmd+C must then reach the text field instead.
+    property bool blocked: modal
+    // False while the main window is the key window and a dialog covers it.
+    property bool canCloseWindow: true
 
     signal settingsRequested()
     signal searchRequested()
     signal locationRequested()
+    signal closeWindowRequested()
 
     Platform.Menu {
         title: qsTr("File")
@@ -49,6 +55,13 @@ Platform.MenuBar {
             shortcut: "Ctrl+I"
             enabled: !root.blocked
             onTriggered: root.actions.showProperties()
+        }
+        Platform.MenuSeparator {}
+        Platform.MenuItem {
+            text: qsTr("Close Window")
+            shortcut: StandardKey.Close
+            enabled: root.canCloseWindow
+            onTriggered: root.closeWindowRequested()
         }
         Platform.MenuItem {
             text: qsTr("Settings…")
@@ -105,13 +118,17 @@ Platform.MenuBar {
             onTriggered: root.actions.selectAll()
         }
         Platform.MenuSeparator {}
+        // Works from the search field too: it toggles the search.
         Platform.MenuItem {
             text: qsTr("Search")
             shortcut: StandardKey.Find
+            enabled: !root.modal
             onTriggered: root.searchRequested()
         }
     }
 
+    // The view and navigation items mean nothing to a text field, so they work
+    // while one has the keyboard; not while a dialog or menu covers the view.
     Platform.Menu {
         title: qsTr("View")
 
@@ -120,6 +137,7 @@ Platform.MenuBar {
             shortcut: "Ctrl+1"
             checkable: true
             checked: ViewSettings.grid
+            enabled: !root.modal
             onTriggered: ViewSettings.grid = true
         }
         Platform.MenuItem {
@@ -127,29 +145,32 @@ Platform.MenuBar {
             shortcut: "Ctrl+2"
             checkable: true
             checked: !ViewSettings.grid
+            enabled: !root.modal
             onTriggered: ViewSettings.grid = false
         }
         Platform.MenuSeparator {}
         Platform.MenuItem {
             text: qsTr("Zoom In")
             shortcut: StandardKey.ZoomIn
-            enabled: ViewSettings.canZoomIn
+            enabled: !root.modal && ViewSettings.canZoomIn
             onTriggered: ViewSettings.zoomIn()
         }
         Platform.MenuItem {
             text: qsTr("Zoom Out")
             shortcut: StandardKey.ZoomOut
-            enabled: ViewSettings.canZoomOut
+            enabled: !root.modal && ViewSettings.canZoomOut
             onTriggered: ViewSettings.zoomOut()
         }
         Platform.MenuItem {
             text: qsTr("Reset Zoom")
             shortcut: "Ctrl+0"
+            enabled: !root.modal
             onTriggered: ViewSettings.resetZoom()
         }
         Platform.MenuSeparator {}
         Platform.Menu {
             title: qsTr("Sort By")
+            enabled: !root.modal
             Platform.MenuItem {
                 text: qsTr("Name")
                 checkable: true
@@ -187,10 +208,12 @@ Platform.MenuBar {
             shortcut: "Ctrl+Shift+."
             checkable: true
             checked: ViewSettings.showHidden
+            enabled: !root.modal
             onTriggered: ViewSettings.showHidden = !ViewSettings.showHidden
         }
         Platform.MenuSeparator {}
 
+        // Themes change only the looks, so they stay available.
         Platform.Menu {
             id: themeMenu
             title: qsTr("Theme")
@@ -216,31 +239,33 @@ Platform.MenuBar {
         Platform.MenuItem {
             text: qsTr("Back")
             shortcut: "Ctrl+["
-            enabled: Folder.canGoBack
+            enabled: !root.modal && Folder.canGoBack
             onTriggered: Folder.goBack()
         }
         Platform.MenuItem {
             text: qsTr("Forward")
             shortcut: "Ctrl+]"
-            enabled: Folder.canGoForward
+            enabled: !root.modal && Folder.canGoForward
             onTriggered: Folder.goForward()
         }
         Platform.MenuItem {
             text: qsTr("Enclosing Folder")
             shortcut: "Ctrl+Up"
-            enabled: Folder.canGoUp
+            enabled: !root.modal && Folder.canGoUp
             onTriggered: Folder.goUp()
         }
         Platform.MenuSeparator {}
+        // Not for the Trash, as its context menu: a bookmark there leads nowhere useful.
         Platform.MenuItem {
             text: Bookmarks.contains(Folder.path) && Bookmarks.list ? qsTr("Remove from Bookmarks") : qsTr("Add to Bookmarks")
             shortcut: "Ctrl+D"
-            enabled: !root.blocked
+            enabled: !root.modal && !Trash.holds(Folder.path)
             onTriggered: Bookmarks.contains(Folder.path) ? Bookmarks.remove(Folder.path) : Bookmarks.add(Folder.path)
         }
         Platform.MenuItem {
             text: qsTr("Enter Location…")
             shortcut: "Ctrl+L"
+            enabled: !root.modal
             onTriggered: root.locationRequested()
         }
     }

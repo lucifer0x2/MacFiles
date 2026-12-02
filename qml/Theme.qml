@@ -1,7 +1,7 @@
 pragma Singleton
 
 import QtQuick
-import Nautilus.Native
+import MacFiles
 
 // Every color, radius and duration used by the UI. Values come from the
 // current theme file (docs/THEMES.md); color changes are animated here, once,
@@ -16,8 +16,10 @@ QtObject {
     readonly property real radiusButton: metrics.radius_button
     readonly property real radiusRow: metrics.radius_row
     readonly property real radiusCard: metrics.radius_card
+    readonly property real radiusSmall: metrics.radius_small
     readonly property int durationHover: metrics.duration_hover
     readonly property int durationTheme: metrics.duration_theme
+    readonly property int durationToast: metrics.duration_toast
 
     readonly property int headerHeight: 47
     readonly property int sidebarWidth: 240
@@ -44,6 +46,7 @@ QtObject {
     property color activeBg: colors.active_bg
     property color selectedBg: colors.selected_bg
     property color shade: colors.shade
+    property color rubberbandBg: colors.rubberband_bg
 
     Behavior on windowBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on windowFg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
@@ -66,4 +69,5 @@ QtObject {
     Behavior on activeBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on shade { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
     Behavior on selectedBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
+    Behavior on rubberbandBg { ColorAnimation { duration: theme.durationTheme; easing.type: Easing.OutCubic } }
 }

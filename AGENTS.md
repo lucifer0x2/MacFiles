@@ -1,4 +1,4 @@
-# Nautilus for macOS — working rules for agents
+# MacFiles — working rules for agents
 
 This file is loaded into every session (Codex, Claude Code), so it holds only rules, current status and references.
 The active log is `docs/agents/LOG.md`; rejected technologies are listed in `docs/REJECTED-APPROACHES.md` (create it with the first rejected approach).
@@ -12,10 +12,10 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Use `rg`/`rg --files` and read through the shell; use `apply_patch` to edit code. Do not use Python for routine text operations. Exclude .git, build from searches.
 - Prefer explicit RTK where supported (`rtk ls`, `rtk git status`); use raw output for diffs, debugging and evidence. Do not enable hooks/proxy/experimental features on your own. See `~/.codex/RTK.md`.
 - Codex: while a worker runs, wait only with `wait_threads`; do not read/edit/review source or comment midway; accept after handoff. Handle user steering when it arrives.
-- Verify exactly the changed area; record a pass only after running it (`cmake --build build && ctest --test-dir build`). UI behavior gets a case in `tests/tst_ui.cpp` (offscreen, no window); looks are checked in the running app, in a light and a dark theme.
-- Other instances of the app may be running and belong to the user. Start a test instance with its own `HOME` and `NAUTILUS_SETTINGS=<file>` (macOS keeps preferences outside `HOME`), act only on that process id, and stop it by id, never by name.
+- Verify exactly the changed area; record a pass only after running it (`cmake --build build && ctest --test-dir build`). UI behavior gets a case in `tests/tst_ui*.cpp` (by area: `tst_ui`, `_dialogs`, `_navigation`, `_search`; offscreen, no window); looks are checked in the running app, in a light and a dark theme.
+- Other instances of the app may be running and belong to the user. Start a test instance with its own `HOME` and `MACFILES_SETTINGS=<file>` (macOS keeps preferences outside `HOME`), act only on that process id, and stop it by id, never by name.
 - Version only source, tests, conclusion reports and rerun commands; build output and generated logs must be ignored, never committed.
-- Do not write demo or test data into the real `~/.nautilus`; tests use a temporary directory (`QTemporaryDir`) and pass it to the code under test.
+- Do not write demo or test data into the real `~/.macfiles`; tests use a temporary directory (`QTemporaryDir`) and pass it to the code under test.
 - Write to `docs/agents/LOG.md` at each assignment, result, blocker found and before stopping (format under "Log and memory"). Never put secrets or the user's private data into the repository.
 - **English only (user rule).** Everything committed is in English: docs, logs, reports, code comments, test strings, fixtures, sample content and commit messages. Talking to the user in another language is fine; repository content is not.
 - **Public repository — no private data (user rule, blocking).** Never write into it: names of clients, other products or private repos and their paths; people's names, usernames, emails, machine or Tailscale host names, private IPs; local absolute paths (`/Users/<name>/`, `/home/<name>/`, `/Volumes/`, `/var/folders/`); credential locations; secrets; file names or folder listings taken from a real home directory. Use synthetic fixtures and placeholders (`<repo root>`, `$HOME`, `$TMPDIR`). Machine notes go in the untracked `CLAUDE.local.md`; names to block go in the untracked `.private-patterns`. Run `scripts/check-public-content.sh` before finishing; the pre-commit hook (`git config core.hooksPath .githooks`) runs it (plus gitleaks when installed) on staged files and blocks the commit. Never bypass it (`--no-verify`) or weaken it without the user's approval.
@@ -28,7 +28,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Layers: `src/core` (no UI, no platform headers), `src/theme` (theme files to colors), `src/platform/macos` (Objective-C++, the only place that includes AppKit), `qml` (UI only; talks to C++ through models and controller objects). Dependencies point downward only.
 - Every color, radius and duration in QML comes from the `Theme` singleton. No literal colors in components; a new visual need means a new token in `src/theme/ThemeTokens.cpp`, both built-in themes and `docs/THEMES.md`.
 - Icons are unmodified upstream GNOME files (`assets/icons`); do not redraw or edit them. Take a missing icon from adwaita-icon-theme or Nautilus and record it in `assets/icons/README.md`.
-- File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`). The one exception (user, 2026-12-02) is Empty Trash: confirmed first, done by Finder (`TrashBin`); never trigger it outside tests, which fake it.
+- File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`). Exceptions (user, 2026-12-02): Empty Trash, confirmed first, done by Finder (`TrashBin`), faked in tests; a move to another volume removes the original only after a complete copy.
 - File drags use the native session in `src/platform/macos/FileDrag.mm`. Do not go back to `QDrag` or the QML `Drag` type: both block the next drag for seconds and cannot size the image for Retina (see `docs/ARCHITECTURE.md`).
 - Paths from drops or the clipboard go through `core::fs::normalized` before any file operation. A trailing slash once made a drop treat the destination folder itself as a conflict.
 - New overlays (dialogs, menus) must be added to `overlayUp` in `qml/Main.qml`; an item on top does not stop pointer handlers underneath.
@@ -58,10 +58,10 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 
 ## Current status — 2026-12-02
 
-- C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS; the product name is provisional.
+- MacFiles: a C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS.
 - Done: app shell, themes with user themes, upstream icons, file operations with undo/redo, selection, native drag and drop, themed context menu, grid and list views with zoom, sorting, hidden files, icons per file type and image thumbnails, offscreen UI tests.
-- In progress: `docs/ROADMAP.md` group 4 (navigation). Done there: clickable path bar, typed locations, Trash (restore of own items, empty), File System, volumes with eject, bookmarks. Left: tabs, multiple windows, Recent, Starred, network. Group 6: read-only Properties done.
-- Open: drag picture shows only the grabbed item for a multi-selection; no auto-scroll while dragging; thumbnails only for images; no completion in the location entry; `qml/FileView.qml` is past 300 lines.
+- In progress (`docs/ROADMAP.md`): 4 navigation (left: tabs, windows, Recent, Starred, network), 5 search (fd, `scripts/fetch-fd.sh`; left: Stop, custom dates), 6 Properties.
+- Open: drag picture shows only the grabbed item for a multi-selection; no auto-scroll while dragging; thumbnails only for images (not HEIC); no completion in the location entry; no cancel for long copies. Roadmap groups 9–13 are new.
 - Full-color icons go through `IconProvider` (AppKit); Qt's SVG renderer breaks on masks. New file types get their icon in `src/core/FileIcons.cpp`.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 

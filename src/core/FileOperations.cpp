@@ -11,6 +11,8 @@ namespace core {
 
 namespace {
 
+// `paths` must be normalized: "/a/b/" has no file name, and duplicates would
+// be counted twice.
 QString describe(const QStringList &paths)
 {
     return paths.size() == 1 ? QStringLiteral("\"%1\"").arg(QFileInfo(paths.first()).fileName())
@@ -102,7 +104,7 @@ QStringList FileOperations::conflicts(const QStringList &sources, const QString 
     const QString destination = QDir::cleanPath(directory);
     for (const QString &source : fs::normalized(sources)) {
         const QFileInfo info(source);
-        if (QDir::cleanPath(info.absolutePath()) == destination)
+        if (fs::isSameDirectory(info.absolutePath(), destination))
             continue;
         if (fs::exists(QDir(destination).filePath(info.fileName())))
             names.append(info.fileName());
@@ -122,13 +124,16 @@ QList<FileOperations::Step> FileOperations::planTransfer(Step::Kind kind, const 
             errors->append(QStringLiteral("\"%1\" no longer exists.").arg(info.fileName()));
             continue;
         }
-        if (info.isDir() && !info.isSymLink() && fs::isInside(destination, source)) {
+        // Both checks compare folders on disk: through an alias or another
+        // letter case, a string compare would let a folder be copied into
+        // its own output, or Replace trash the source as a conflict.
+        if (info.isDir() && !info.isSymLink() && fs::isInsideOnDisk(destination, source)) {
             errors->append(QStringLiteral("\"%1\" cannot be put inside itself.").arg(info.fileName()));
             continue;
         }
 
         QString target = QDir(destination).filePath(info.fileName());
-        const bool sameFolder = QDir::cleanPath(info.absolutePath()) == destination;
+        const bool sameFolder = fs::isSameDirectory(info.absolutePath(), destination);
         if (sameFolder && kind == Step::Move)
             continue;
         if (sameFolder) {
@@ -149,27 +154,30 @@ QList<FileOperations::Step> FileOperations::planTransfer(Step::Kind kind, const 
 void FileOperations::copy(const QStringList &sources, const QString &directory, int policy)
 {
     QStringList errors;
-    const QList<Step> plan = planTransfer(Step::Copy, sources, directory, policy, &errors);
+    const QStringList items = fs::normalized(sources);
+    const QList<Step> plan = planTransfer(Step::Copy, items, directory, policy, &errors);
     if (!errors.isEmpty())
         emit failed(errors.first());
-    start(QStringLiteral("Copy"), QStringLiteral("%1 copied").arg(describe(sources)), plan, Stack::Undo, true);
+    start(QStringLiteral("Copy"), QStringLiteral("%1 copied").arg(describe(items)), plan, Stack::Undo, true);
 }
 
 void FileOperations::move(const QStringList &sources, const QString &directory, int policy)
 {
     QStringList errors;
-    const QList<Step> plan = planTransfer(Step::Move, sources, directory, policy, &errors);
+    const QStringList items = fs::normalized(sources);
+    const QList<Step> plan = planTransfer(Step::Move, items, directory, policy, &errors);
     if (!errors.isEmpty())
         emit failed(errors.first());
-    start(QStringLiteral("Move"), QStringLiteral("%1 moved").arg(describe(sources)), plan, Stack::Undo, true);
+    start(QStringLiteral("Move"), QStringLiteral("%1 moved").arg(describe(items)), plan, Stack::Undo, true);
 }
 
 void FileOperations::trash(const QStringList &paths)
 {
     QList<Step> plan;
-    for (const QString &path : fs::normalized(paths))
+    const QStringList items = fs::normalized(paths);
+    for (const QString &path : items)
         plan.append({Step::Trash, path, {}});
-    start(QStringLiteral("Move to Trash"), QStringLiteral("%1 moved to Trash").arg(describe(paths)), plan,
+    start(QStringLiteral("Move to Trash"), QStringLiteral("%1 moved to Trash").arg(describe(items)), plan,
           Stack::Undo, true);
 }
 
@@ -250,10 +258,16 @@ FileOperations::Outcome FileOperations::execute(const QList<Step> &plan)
                 error = QStringLiteral("\"%1\" already exists.").arg(QFileInfo(step.to).fileName());
                 break;
             }
-            const bool ok = step.kind == Step::Move ? fs::movePath(step.from, step.to, &error)
-                                                    : fs::copyRecursively(step.from, step.to, &error);
-            if (ok)
-                outcome.done.append(step);
+            if (step.kind == Step::Copy) {
+                if (fs::copyRecursively(step.from, step.to, &error))
+                    outcome.done.append(step);
+                break;
+            }
+            const fs::MoveResult moved = fs::movePath(step.from, step.to, &error);
+            if (moved != fs::MoveResult::Failed)
+                outcome.done.append(step); // the destination is complete either way
+            if (moved == fs::MoveResult::OriginalLeft)
+                setAsideRemnant(step.from, &outcome, &error);
             break;
         }
         case Step::MakeDir:
@@ -278,6 +292,22 @@ FileOperations::Outcome FileOperations::execute(const QList<Step> &plan)
         ++m_stepsDone;
     }
     return outcome;
+}
+
+// A move across volumes copied everything but could not remove all of the
+// original. What is left goes to the Trash, so that Undo can move the item
+// back to where it was; it is not recorded as a step of its own, since undoing
+// that would put the remnant back in the way.
+void FileOperations::setAsideRemnant(const QString &original, Outcome *outcome, QString *error) const
+{
+    const QString name = QFileInfo(original).fileName();
+    QString pathInTrash;
+    if (!m_trash(original, &pathInTrash))
+        return; // `error` already says the original could not be fully removed
+    if (!pathInTrash.isEmpty())
+        outcome->trashed.append({Step::Move, original, pathInTrash});
+    *error = QStringLiteral("\"%1\" was moved, but part of the original could not be removed; it is in the Trash.")
+                 .arg(name);
 }
 
 void FileOperations::start(const QString &label, const QString &message, const QList<Step> &plan, Stack target,

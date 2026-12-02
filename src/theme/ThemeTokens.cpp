@@ -15,7 +15,7 @@ const QStringList &colorTokens()
         QStringLiteral("accent"),       QStringLiteral("destructive"),
         QStringLiteral("border"),       QStringLiteral("hover_bg"),
         QStringLiteral("active_bg"),    QStringLiteral("selected_bg"),
-        QStringLiteral("shade"),
+        QStringLiteral("shade"),        QStringLiteral("rubberband_bg"),
     };
     return tokens;
 }
@@ -26,8 +26,10 @@ const QList<NumberToken> &numberTokens()
         {QStringLiteral("radius_button"), 0, 24},
         {QStringLiteral("radius_row"), 0, 24},
         {QStringLiteral("radius_card"), 0, 32},
+        {QStringLiteral("radius_small"), 0, 12},
         {QStringLiteral("duration_hover"), 0, 2000},
         {QStringLiteral("duration_theme"), 0, 2000},
+        {QStringLiteral("duration_toast"), 1000, 60000},
     };
     return tokens;
 }
