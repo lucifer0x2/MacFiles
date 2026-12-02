@@ -1,6 +1,7 @@
 #include "AppController.h"
 #include "Bookmarks.h"
 #include "Devices.h"
+#include "DiskAccess.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
 #include "TrashBin.h"
@@ -8,6 +9,7 @@
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "theme/ThemeManager.h"
+#include "theme/UiFont.h"
 
 #include <QDir>
 #include <QFile>
@@ -45,6 +47,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("MacFiles"));
     QGuiApplication::setApplicationName(QStringLiteral("MacFiles"));
+    theme::installUiFont();
 
     // macOS keeps preferences per user, not under HOME. A test instance names
     // a file of its own so it does not change the user's settings.
@@ -72,7 +75,9 @@ int main(int argc, char *argv[])
     Devices devices;
     Bookmarks bookmarks(&settings);
     TrashBin trash(&operations, QDir::homePath(), &settings);
-    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash});
+    DiskAccess access(&settings);
+    access.check();
+    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash, &access});
 
     QQmlApplicationEngine engine;
     installImageProviders(&engine);

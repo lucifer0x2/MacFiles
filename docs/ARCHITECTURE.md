@@ -16,7 +16,7 @@ behavior and look; nothing links against GTK, GLib or GVfs.
 Dependencies point downward only; `scripts/check-layers.sh` (the `check_layers` test) fails on an include from a higher layer. QML reaches C++ through singletons of the `MacFiles` module, declared as foreign types in
 `src/QmlTypes.h` so qmllint and qmlcachegen know them: `ThemeManager`, `Folder` (a `core::FolderModel`),
 `FileOps` (`core::FileOperations`), `Clipboard` (`FileClipboard`), `ViewSettings`, `App`, `Devices`,
-`Bookmarks`, `Trash`, and the creatable `ItemProperties`. `registerQmlBackend` hands over the objects;
+`Bookmarks`, `Trash`, `DiskAccess`, and the creatable `ItemProperties`. `registerQmlBackend` hands over the objects;
 each engine keeps the set it was given first, and the JS engine never owns them.
 
 ## Window chrome
@@ -230,6 +230,28 @@ slash, and `core::fs::normalized` makes sure such a path names the folder itself
 See `docs/THEMES.md`. Components never use literal colors; they bind to the `Theme` QML
 singleton, whose color properties animate, so a theme change cross-fades the whole app.
 
+The UI font is Adwaita Sans, bundled (`assets/fonts`) and made the application's default font
+by `theme::installUiFont` before the UI loads; components do not name a font family.
+
+## Folder access and signing
+
+macOS keeps Files and Folders grants and Full Disk Access per code signature, so every build is
+signed with one identity (`scripts/sign-bundle.sh`, run by the `sign_app` target after each
+build; identity from the CMake option `MACFILES_SIGN_IDENTITY`, see README). `package_app`
+(`scripts/package.sh`) adds Qt with macdeployqt, signs and verifies a copy and makes a disk image.
+
+Full Disk Access cannot be requested. `platform::hasFullDiskAccess` reads the system's privacy
+database (`/Library/Application Support/com.apple.TCC/TCC.db`): it is readable by everyone by
+its file permissions, exists on every Mac since 10.14, and only the Full Disk Access protection
+refuses it (`EPERM`); opening it asks the user nothing. Safari's data folder and a system app's
+container are fallbacks; when none exists the answer is "granted", so the app never nags about
+what it cannot confirm. `DiskAccess` (app layer, QML singleton) holds the answer, checks again
+on request and when the app becomes active, opens System Settings at Privacy & Security ▸ Full
+Disk Access (`platform::openFullDiskAccessSettings`), and remembers whether the guide is wanted
+at start. `qml/FullDiskAccessDialog.qml` is offered once a run when access is missing;
+`qml/FullDiskAccessGuide.qml` is its body, shared with the Settings window. Tests replace the
+check and the opener.
+
 ## Icons
 
 Unmodified upstream SVGs in `assets/icons` (sources and licences in its README).
@@ -242,7 +264,7 @@ strokes that only GTK draws, so the last plain version is used.
 
 ## Tests
 
-`tests/` holds Qt Test cases. `tst_theme`, `tst_fileops`, `tst_folder` and `tst_search` cover C++ logic (`tst_search` and the
+`tests/` holds Qt Test cases. `tst_theme`, `tst_fileops`, `tst_folder`, `tst_access` and `tst_search` cover C++ logic (`tst_search` and the
 search case of `tst_ui_search` run the fd the build fetched); `tst_ui`
 and `tst_views` load the real QML on the offscreen platform (`tests/UiHarness.h`) and drive it
 with mouse and key events, so no window appears. The UI cases are split by area and share one fixture (`tests/UiCase.h`):

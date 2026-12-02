@@ -84,4 +84,9 @@ TrashBin *TrashForeign::create(QQmlEngine *, QJSEngine *engine)
     return handOut(backendFor(engine).trash);
 }
 
+DiskAccess *DiskAccessForeign::create(QQmlEngine *, QJSEngine *engine)
+{
+    return handOut(backendFor(engine).access);
+}
+
 } // namespace qmltypes

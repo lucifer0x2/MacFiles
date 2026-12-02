@@ -5,6 +5,7 @@
 #include "AppController.h"
 #include "Bookmarks.h"
 #include "Devices.h"
+#include "DiskAccess.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
 #include "TrashBin.h"
@@ -12,6 +13,7 @@
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "theme/ThemeManager.h"
+#include "theme/UiFont.h"
 
 #include <QApplication>
 #include <QQmlApplicationEngine>
@@ -41,6 +43,9 @@ struct UiHarness {
     int trashEmptied = 0; // times the UI emptied the Trash; nothing is deleted
     QStringList opened;   // what the UI opened with its default app; nothing is launched
     theme::ThemeManager themes{tempPath("themes")};
+    DiskAccess access; // not saved anywhere; granted unless a test says otherwise
+    bool fullDiskAccess = true; // what the fake check answers
+    int privacySettingsOpened = 0; // times the UI opened System Settings; it never really opens
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     QQuickItem *view = nullptr;
@@ -74,8 +79,12 @@ struct UiHarness {
                            [this](const QString &path, QString *) { ejected.append(path); return true; });
         trash.setEmptyFunction([this](QString *) { ++trashEmptied; return true; });
         controller.setOpenFunction([this](const QString &path) { opened.append(path); });
+        access.setCheckFunction([this] { return fullDiskAccess; });
+        access.setOpenFunction([this] { ++privacySettingsOpened; });
+        access.check();
+        theme::installUiFont();
         registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings, &devices, &bookmarks,
-                            &trash});
+                            &trash, &access});
         installImageProviders(&engine);
         folder.setHomePath(home());
         folder.setPath(home());

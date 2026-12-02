@@ -24,6 +24,10 @@ QtObject {
     readonly property int headerHeight: 47
     readonly property int sidebarWidth: 240
     readonly property int fontSize: 13
+    // The bundled UI font (assets/fonts). theme::installUiFont makes it the
+    // app's default font, so Text uses it without naming it; name it where a
+    // font is built. tst_ui_dialogs checks the two agree.
+    readonly property string fontFamily: "Adwaita Sans"
     readonly property int nameWeight: Font.Medium // of file and folder names, in the views and the sidebar
     property color windowBg: colors.window_bg
     property color windowFg: colors.window_fg

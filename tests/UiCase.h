@@ -60,7 +60,7 @@ protected:
     // check returns from the test at once and skips whatever followed it.
     void cleanupCase()
     {
-        for (const char *name : {"nameDialog", "conflictDialog", "emptyTrashDialog", "propertiesDialog", "searchFilters",
+        for (const char *name : {"nameDialog", "conflictDialog", "emptyTrashDialog", "propertiesDialog", "searchFilters", "fullDiskAccessDialog",
                                  "contextMenu"}) {
             if (QObject *overlay = ui.window->findChild<QObject *>(name))
                 overlay->setProperty("open", false);
@@ -83,6 +83,9 @@ protected:
         ui.settings.setSort(0, false);
         ui.settings.setShowHidden(false);
         ui.settings.setSidebarWidth(0);
+        ui.fullDiskAccess = true;
+        ui.access.check();
+        ui.access.setGuideAtStart(true);
         const QStringList bookmarks = ui.bookmarks.paths();
         for (const QString &path : bookmarks)
             ui.bookmarks.remove(path);

@@ -12,6 +12,7 @@
 #include "AppController.h"
 #include "Bookmarks.h"
 #include "Devices.h"
+#include "DiskAccess.h"
 #include "FileClipboard.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
@@ -116,6 +117,15 @@ struct TrashForeign {
     QML_SINGLETON
 public:
     static TrashBin *create(QQmlEngine *, QJSEngine *engine);
+};
+
+struct DiskAccessForeign {
+    Q_GADGET
+    QML_FOREIGN(DiskAccess)
+    QML_NAMED_ELEMENT(DiskAccess)
+    QML_SINGLETON
+public:
+    static DiskAccess *create(QQmlEngine *, QJSEngine *engine);
 };
 
 } // namespace qmltypes

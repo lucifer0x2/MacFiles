@@ -18,6 +18,13 @@ ctest --test-dir build --output-on-failure
 open build/MacFiles.app
 ```
 
+Once per Mac, create the local code-signing identity every build is signed with, so macOS
+keeps the folder access it granted across rebuilds (README, "Signing"):
+
+```bash
+scripts/create-signing-identity.sh
+```
+
 Enable the commit hook once per clone:
 
 ```bash

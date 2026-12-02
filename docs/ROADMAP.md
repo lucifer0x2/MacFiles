@@ -37,14 +37,21 @@ history and the docs, not here.
   `copyfile(3)` with its progress callback, behind a function the platform layer injects, like
   the Trash), check a cancel flag per chunk, report bytes; the copy already goes to a temporary
   name, so cancelling only removes that. A Cancel button on the progress bar.
+- **8** Adwaita Sans 51.0 is bundled and is the app's default font; the app icon is upstream
+  Nautilus's, converted by `scripts/make-app-icon.sh`; `package_app` makes a signed,
+  self-contained app and disk image. Left: translations; notarization needs an Apple Developer
+  ID (README, Signing).
 - **9** (feasibility: high, small; can go before 4–8). The repeated prompts for Desktop,
   Documents, Downloads and volumes are macOS's Files and Folders protection. Grants belong to
-  the app's code signature; builds are signed ad hoc, so every build is a new app and loses
+  the app's code signature; a build signed ad hoc is a new app every time and loses
   them. Sign each build with one stable identity (an Apple Development certificate, or a local
   self-signed code-signing certificate) and grants survive rebuilds. "Ask once" means Full Disk
   Access: no API can request it, so the app checks for it (reading a protected path) and opens
   System Settings at Privacy & Security ▸ Full Disk Access with a short guide, as other file
   managers do. Without it the per-folder prompts stay.
+  Built: `sign_app` signs every build with `MACFILES_SIGN_IDENTITY` (a local self-signed
+  identity by default, `scripts/create-signing-identity.sh`), and `DiskAccess` with its guide
+  covers Full Disk Access (see `docs/ARCHITECTURE.md`, Folder access and signing).
 - **10** (feasibility: high, medium). `NSWorkspace` gives the apps that can open a file
   (`URLsForApplicationsToOpenURL:`), the default one, opening with a chosen app, and changing
   the default per type (`setDefaultApplicationAtURL:toOpenContentTypeOfFileAtURL:`, macOS 12+).
