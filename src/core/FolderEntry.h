@@ -13,6 +13,7 @@ struct FolderEntry {
     QString iconName; // an icon in assets/icons, without ".svg"
     QString typeName; // for sorting by type, e.g. "plain text document"
     bool image = false; // a thumbnail can be made from the file itself
+    bool package = false; // a folder shown and opened as one item, such as an application
     bool hidden = false; // listed only because hidden files are shown
     int relevance = 0; // of a search hit: higher ranks first
 };

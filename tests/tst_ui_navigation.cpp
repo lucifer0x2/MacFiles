@@ -250,6 +250,64 @@ private slots:
             ui.bookmarks.remove(folder);
         ui.waitOutDoubleClick();
     }
+
+    // An application opens with a double-click or File > Open instead of being
+    // entered; "Show Contents" enters it. Nothing is launched: the
+    // harness only records what would have opened.
+    void packagesOpenAndShowTheirContentsOnRequest()
+    {
+        const QString tool = ui.dir.filePath("home/Tool.app");
+        QVERIFY(QDir().mkpath(tool + "/Contents"));
+        QVERIFY(UiHarness::touch(tool + "/Contents/Info.plist"));
+        ui.folder.refreshNow();
+        ui.opened.clear();
+        // With the files: sub(0) a.txt(1) b.txt(2) c.txt(3) d.txt(4) Tool.app(5)
+        QCOMPARE(ui.folder.rowOf(tool), 5);
+
+        QTest::mouseDClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.rowPoint(5));
+        QTRY_COMPARE(ui.opened, QStringList{tool});
+        QCOMPARE(ui.folder.path(), ui.home());
+        ui.waitOutDoubleClick();
+        QCOMPARE(ui.selection(), QList<int>{5});
+        // File > Open (Cmd+O); Return renames, as in Finder. The QML item, not its platform twin.
+        QObject *open = nullptr;
+        const QList<QObject *> objects = ui.window->findChildren<QObject *>();
+        for (QObject *object : objects) {
+            if (object->property("text").toString() == "Open" && object->metaObject()->indexOfSignal("triggered()") >= 0)
+                open = object;
+        }
+        QVERIFY(open && open->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(open, "triggered"));
+        QCOMPARE(ui.opened, (QStringList{tool, tool}));
+        QCOMPARE(ui.folder.path(), ui.home());
+
+        // A plain folder has no such entry.
+        QObject *menu = ui.window->findChild<QObject *>("contextMenu");
+        const auto texts = [menu] {
+            QStringList result;
+            const QVariantList entries = menu->property("entries").toList();
+            for (const QVariant &entry : entries)
+                result.append(entry.toMap().value("text").toString());
+            return result;
+        };
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.rowPoint(0));
+        QTRY_VERIFY(menu->property("open").toBool());
+        QVERIFY(!texts().contains("Show Contents"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(ui.view->isEnabled());
+
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.rowPoint(5));
+        QTRY_VERIFY(menu->property("open").toBool());
+        QCOMPARE(texts().mid(0, 2), (QStringList{"Open", "Show Contents"}));
+        QVERIFY(!texts().contains("Paste Into Folder") && !texts().contains("Add to Bookmarks"));
+        QTest::keyClick(ui.window, Qt::Key_Down); // Open
+        QTest::keyClick(ui.window, Qt::Key_Down); // Show Contents
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.folder.path(), tool);
+        QCOMPARE(ui.names(), QStringList{"Contents"});
+        QCOMPARE(ui.opened.size(), 2);
+        QTRY_VERIFY(ui.view->isEnabled());
+    }
 };
 
 UI_TEST_MAIN(UiNavigationTest)

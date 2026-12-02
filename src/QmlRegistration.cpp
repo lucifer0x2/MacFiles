@@ -12,7 +12,9 @@
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
 #include "core/ItemProperties.h"
+#include "core/Packages.h"
 #include "platform/macos/ImageInfo.h"
+#include "platform/macos/Packages.h"
 #include "theme/ThemeManager.h"
 
 #include <QQmlEngine>
@@ -46,6 +48,12 @@ void registerQmlBackend(const QmlBackend &backend)
     applyHidden();
 
     core::ItemProperties::setImageSizeFunction(platform::imagePixelSize);
+    core::setPackageKindFunction([](const QString &extension) {
+        core::PackageKind kind;
+        kind.package = platform::isPackageExtension(extension, &kind.description);
+        return kind;
+    });
+    folder->refreshNow(); // listed before the platform could tell packages from folders
     // The types themselves are declared in QmlTypes.h; their singletons hand out these objects.
     qmltypes::setBackend(backend);
     // The Trash view shows the result of emptying at once.

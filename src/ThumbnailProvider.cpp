@@ -1,5 +1,8 @@
 #include "ThumbnailProvider.h"
 
+#include "platform/macos/Packages.h"
+
+#include <QFileInfo>
 #include <QImageReader>
 #include <QUrl>
 
@@ -17,7 +20,15 @@ QString ThumbnailProvider::pathFromId(const QString &id)
 
 QImage ThumbnailProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
-    QImageReader reader(pathFromId(id));
+    const QString path = pathFromId(id);
+    if (QFileInfo(path).isDir()) { // a package: the picture Finder shows for it
+        const QImage icon = platform::fileIcon(
+            path, requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(128, 128));
+        if (size)
+            *size = icon.size();
+        return icon;
+    }
+    QImageReader reader(path);
     reader.setAutoTransform(true); // honor the camera's orientation tag
     const QSize full = reader.size();
     if (full.isValid() && requestedSize.isValid() && !requestedSize.isEmpty()) {

@@ -9,6 +9,8 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include <functional>
+
 class QQuickItem;
 class QQuickItemGrabResult;
 #include <QWindow>
@@ -31,6 +33,8 @@ public:
     Q_INVOKABLE double windowButtonsWidth(QWindow *window);
     Q_INVOKABLE void zoom(QWindow *window);
     Q_INVOKABLE void openExternally(const QString &path); // with the default app
+    // Replaces the system's opening, so tests launch nothing.
+    void setOpenFunction(std::function<void(const QString &path)> function) { m_openFunction = std::move(function); }
     Q_INVOKABLE void revealInFinder(const QStringList &paths);
     Q_INVOKABLE void copyText(const QString &text); // to the system clipboard
 
@@ -61,4 +65,5 @@ private:
     // release; this timer notices the release itself.
     QTimer m_releasePoll;
     QSharedPointer<QQuickItemGrabResult> m_dragGrab; // alive only until the drag starts
+    std::function<void(const QString &)> m_openFunction;
 };

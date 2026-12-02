@@ -192,6 +192,26 @@ private slots:
         QTRY_VERIFY(ui.view->isEnabled());
     }
 
+    // An application is called what Finder calls it, by the platform's type database.
+    void propertiesNameAnApplication()
+    {
+        QObject *dialog = ui.window->findChild<QObject *>("propertiesDialog");
+        QVERIFY(dialog);
+        QVERIFY(QDir().mkpath(ui.dir.filePath("home/Tool.app/Contents")));
+        ui.folder.refreshNow();
+        QCOMPARE(ui.folder.rowOf(ui.dir.filePath("home/Tool.app")), 5); // with the files, after d.txt
+        ui.click(ui.rowPoint(5));
+        QVERIFY(QMetaObject::invokeMethod(ui.actions, "showProperties"));
+        QCOMPARE(dialog->property("title").toString(), QString("Tool.app"));
+        QQuickItem *kind = UiHarness::findVisual(ui.window->contentItem(), [](QQuickItem *candidate) {
+            return candidate->objectName() == "propertyType" && candidate->isVisible();
+        });
+        QVERIFY(kind);
+        QCOMPARE(kind->property("text").toString(), QString("Application"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(ui.view->isEnabled());
+    }
+
     // A dialog keeps the menu bar from acting on the window under it: Cmd+[
     // during New Folder once changed the folder the dialog would create in.
     // The dialog creates where it was opened, whatever the window shows by then.

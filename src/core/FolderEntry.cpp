@@ -1,6 +1,7 @@
 #include "FolderEntry.h"
 
 #include "FileIcons.h"
+#include "Packages.h"
 
 #include <QHash>
 #include <QMimeDatabase>
@@ -242,7 +243,12 @@ void forgetFileTypes()
 FolderEntry makeEntry(const QFileInfo &info, const QMimeType &type, bool hiddenShown)
 {
     FolderEntry entry{info, {}, {}, false};
-    if (info.isDir()) {
+    if (const PackageKind kind = packageKindOf(info); kind.package) {
+        // Its own picture comes from the platform, as a thumbnail.
+        entry.package = true;
+        entry.iconName = packageIconName(info);
+        entry.typeName = kind.description;
+    } else if (info.isDir()) {
         entry.iconName = iconNameFor(info, {});
     } else {
         entry.iconName = iconOf(info, type);

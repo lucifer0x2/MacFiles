@@ -160,7 +160,19 @@ QtObject {
         return count === 1 && Folder.isDirAt(Folder.rowOf(selectedPaths[0])) ? selectedPaths[0] : ""
     }
 
+    // The one selected item when it is a package (an application or alike), else "".
+    function singlePackage() {
+        return count === 1 && Folder.isPackageAt(Folder.rowOf(selectedPaths[0])) ? selectedPaths[0] : ""
+    }
+
     // --- actions -------------------------------------------------------------
+
+    // Show Contents: enters the selected package as a folder.
+    function showContents() {
+        const path = singlePackage()
+        if (path)
+            Folder.path = path
+    }
 
     function openSelection() {
         const rows = selectedRows()

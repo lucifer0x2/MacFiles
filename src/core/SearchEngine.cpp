@@ -1,5 +1,6 @@
 #include "SearchEngine.h"
 
+#include "Packages.h"
 #include "SearchMatcher.h"
 
 #include <QDateTime>
@@ -11,12 +12,6 @@ namespace core {
 
 namespace {
 
-// Folders that macOS shows as a single item; their content is not searched.
-const QStringList packageSuffixes{
-    QStringLiteral("app"), QStringLiteral("appex"), QStringLiteral("bundle"), QStringLiteral("framework"),
-    QStringLiteral("plugin"), QStringLiteral("kext"), QStringLiteral("xpc"), QStringLiteral("photoslibrary"),
-};
-
 int depthBelow(const QString &location, const QString &path)
 {
     const qsizetype prefix = location.endsWith(QLatin1Char('/')) ? location.size() : location.size() + 1;
@@ -24,11 +19,6 @@ int depthBelow(const QString &location, const QString &path)
 }
 
 } // namespace
-
-bool SearchEngine::isPackage(const QFileInfo &info)
-{
-    return info.isDir() && packageSuffixes.contains(info.suffix(), Qt::CaseInsensitive);
-}
 
 SearchEngine::SearchEngine(QObject *parent) : QObject(parent)
 {
@@ -66,7 +56,7 @@ void SearchEngine::start(const SearchQuery &query, const QStringList &folders)
                           QStringLiteral("--color"), QStringLiteral("never")};
     if (query.showHidden)
         arguments << QStringLiteral("--hidden");
-    for (const QString &suffix : packageSuffixes)
+    for (const QString &suffix : knownPackageExtensions())
         arguments << QStringLiteral("--exclude") << QStringLiteral("*.") + suffix + QStringLiteral("/**");
     arguments << QStringLiteral(".") << folders;
     const QString program = m_program;

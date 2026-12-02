@@ -68,7 +68,10 @@ void AppController::zoom(QWindow *window)
 
 void AppController::openExternally(const QString &path)
 {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    if (m_openFunction)
+        m_openFunction(path);
+    else
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path)); // an application is launched
 }
 
 void AppController::revealInFinder(const QStringList &paths)

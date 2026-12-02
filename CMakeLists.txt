@@ -17,6 +17,7 @@ qt_add_library(macfiles_core STATIC
     src/core/FolderSort.cpp src/core/FolderSort.h
     src/core/ItemProperties.cpp src/core/ItemProperties.h
     src/core/Location.cpp src/core/Location.h
+    src/core/Packages.cpp src/core/Packages.h
     src/core/Places.cpp src/core/Places.h
     src/core/SearchEngine.cpp src/core/SearchEngine.h
     src/core/SearchMatcher.cpp src/core/SearchMatcher.h
@@ -46,12 +47,14 @@ qt_add_library(macfiles_platform STATIC
     src/platform/macos/Pointer.mm src/platform/macos/Pointer.h
     src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h
     src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h
-    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h)
+    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h
+    src/platform/macos/Packages.mm src/platform/macos/Packages.h)
 target_include_directories(macfiles_platform PUBLIC src)
-target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO")
+target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO"
+    "-framework UniformTypeIdentifiers")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
     src/platform/macos/Pointer.mm src/platform/macos/FileDrag.mm
-    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm
+    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm src/platform/macos/Packages.mm
     PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests

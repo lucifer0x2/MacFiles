@@ -7,7 +7,7 @@ behavior and look; nothing links against GTK, GLib or GVfs.
 
 | Layer | Path | May depend on | Responsibility |
 | --- | --- | --- | --- |
-| Core | `src/core` | Qt Core, Qt Concurrent | Folder listing (sorting, hidden files, icon per file type), search, navigation history, places, file operations. No UI, no platform headers. |
+| Core | `src/core` | Qt Core, Qt Concurrent | Folder listing (sorting, hidden files, icon per file type, packages), search, navigation history, places, file operations. No UI, no platform headers. |
 | Theme | `src/theme` | Qt Gui | Theme files to tokens; registry, user overrides, selection. |
 | Platform | `src/platform/macos` | Qt Gui, AppKit | Objective-C++. The only code that includes AppKit. |
 | UI library | `qml`, `src/AppController.*`, `src/FileClipboard.*`, `src/ViewSettings.*`, `src/IconProvider.*`, `src/ThumbnailProvider.*`, `src/QmlRegistration.*`, `src/QmlTypes.*` | all of the above | The QML module `Nautilus` (views and components, no business logic) and the objects it talks to. A static library, so the app and the UI tests load the same UI. |
@@ -103,6 +103,27 @@ Image files show a thumbnail: the model gives `<modification time>/<path>` and
 `ThumbnailProvider` (`image://thumbnail/`) decodes the file on a worker thread at the size it
 is shown. The time is part of the URL only so that a changed file is not served from the cache.
 Other file types have no thumbnail yet.
+
+## Packages
+
+A package is a folder that macOS shows and opens as one item: an application, a `.bundle`, an
+`.rtfd` document, a Photos library. `core::packageKindOf` decides per extension and remembers
+the answer, so a listing asks once per extension whatever its size; the question goes to a
+function the app injects (`core::setPackageKindFunction`, set in `registerQmlBackend` to
+`platform::isPackageExtension`, which asks the system's type database for a declared type that
+conforms to `com.apple.package`). Without it a short list of well-known extensions stands in;
+the same list keeps fd out of package contents. Folders without an extension, and the bundle
+bit Finder also honors, are not looked at.
+
+In the listing a package is a file in all but its size: `isDir` is false, so a double-click or
+File > Open hands it to the default app (`App.openExternally`; an application launches), it is
+no drop target, and it sorts with the files, as in Finder. Its picture goes through the
+thumbnail path: the `thumbnail` role names it, and `ThumbnailProvider` draws the icon Finder
+shows (`platform::fileIcon`, `NSWorkspace iconForFile:`) for a folder instead of decoding an
+image; until that has loaded a generic application or package icon stands in. The drag picture
+is a grab of the item, so it shows the same icon. "Show Contents" in the context menu
+enters it as a folder. Properties name its kind as the type database does ("Application") and
+do not count its content as items.
 
 ## Path bar
 

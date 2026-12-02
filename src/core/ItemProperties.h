@@ -22,7 +22,7 @@ class ItemProperties : public QObject
     Q_PROPERTY(QString thumbnail READ thumbnail NOTIFY changed FINAL) // as FolderModel's role; empty when there is none
     Q_PROPERTY(QString kind READ kind NOTIFY changed FINAL)
     Q_PROPERTY(QString size READ size NOTIFY changed FINAL)
-    Q_PROPERTY(QString contents READ contents NOTIFY changed FINAL) // of folders: "12 items"; else empty
+    Q_PROPERTY(QString contents READ contents NOTIFY changed FINAL) // of folders: "12 items"; else empty, also for a package
     Q_PROPERTY(QString location READ location NOTIFY changed FINAL) // the folder it is in
     Q_PROPERTY(QString modified READ modified NOTIFY changed FINAL)
     Q_PROPERTY(QString created READ created NOTIFY changed FINAL)
@@ -76,6 +76,7 @@ private:
     qint64 m_inside = 0; // items found inside folders
     QSize m_imageSize; // of one image file; invalid otherwise
     bool m_hasFolders = false;
+    bool m_package = false; // one item, an application or alike: its content is not counted as items
     bool m_busy = false;
     // The running count watches its own flag; a newer request raises it.
     std::shared_ptr<std::atomic<bool>> m_cancel;
