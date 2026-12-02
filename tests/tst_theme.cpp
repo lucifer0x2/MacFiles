@@ -118,9 +118,65 @@ private slots:
     void rejectsBrokenFiles()
     {
         QVERIFY(!parseTheme("not json", "a.json").theme);
-        QVERIFY(!parseTheme("{\"formatVersion\":2,\"name\":\"X\",\"appearance\":\"dark\"}", "a.json").theme);
+        QVERIFY(!parseTheme("{\"formatVersion\":3,\"name\":\"X\",\"appearance\":\"dark\"}", "a.json").theme);
+        QVERIFY(!parseTheme("{\"formatVersion\":0,\"name\":\"X\",\"appearance\":\"dark\"}", "a.json").theme);
         QVERIFY(!parseTheme("{\"formatVersion\":1,\"name\":\" \",\"appearance\":\"dark\"}", "a.json").theme);
         QVERIFY(!parseTheme("{\"formatVersion\":1,\"name\":\"X\",\"appearance\":\"sepia\"}", "a.json").theme);
+    }
+
+    // Format 2 added "iconTheme". Version 1 files still load as before; in a
+    // version 1 file the field is reported and ignored.
+    void readsFormatVersionsOneAndTwo()
+    {
+        QCOMPARE(kFormatVersion, 2);
+        QCOMPARE(kOldestFormatVersion, 1);
+
+        const ParseResult v1 = parseTheme(themeJson("Old", "light", "{\"accent_bg\":\"#ff0000\"}"), "old.json");
+        QVERIFY(v1.theme && v1.problems.isEmpty());
+        QVERIFY(v1.theme->iconTheme.isEmpty());
+
+        const ParseResult v1WithIcons = parseTheme(
+            "{\"formatVersion\":1,\"name\":\"X\",\"appearance\":\"dark\",\"iconTheme\":\"Papirus\"}", "x.json");
+        QVERIFY(v1WithIcons.theme);
+        QVERIFY(v1WithIcons.theme->iconTheme.isEmpty());
+        QCOMPARE(v1WithIcons.problems.size(), 1);
+        QVERIFY(v1WithIcons.problems.constFirst().contains("formatVersion"));
+
+        const ParseResult v2 = parseTheme(
+            "{\"formatVersion\":2,\"name\":\"New\",\"appearance\":\"dark\",\"iconTheme\":\" Papirus \"}", "new.json");
+        QVERIFY(v2.theme && v2.problems.isEmpty());
+        QCOMPARE(v2.theme->iconTheme, QString("Papirus"));
+
+        const ParseResult badName = parseTheme(
+            "{\"formatVersion\":2,\"name\":\"Bad\",\"appearance\":\"dark\",\"iconTheme\":\"../x\"}", "bad.json");
+        QVERIFY(badName.theme && badName.theme->iconTheme.isEmpty());
+        QCOMPARE(badName.problems.size(), 1);
+
+        // What themeJson writes reads back the same, at the current version.
+        ThemeData theme = *v2.theme;
+        theme.colors.insert("window_bg", QColor(1, 2, 3));
+        theme.colors.insert("shade", QColor(0, 0, 6, 64));
+        theme.metrics.insert("radius_button", 4);
+        const QByteArray json = themeJson(theme);
+        QVERIFY(json.contains("\"formatVersion\": 2"));
+        const ParseResult again = parseTheme(json, "again.json");
+        QVERIFY2(again.theme && again.problems.isEmpty(), qPrintable(again.problems.join('\n')));
+        QCOMPARE(again.theme->iconTheme, QString("Papirus"));
+        QCOMPARE(again.theme->colors.value("window_bg"), QColor(1, 2, 3));
+        QCOMPARE(again.theme->colors.value("shade").alpha(), 64);
+        QCOMPARE(again.theme->metrics.value("radius_button"), 4.0);
+
+        // The manager tells QML which icon theme the current theme asks for.
+        QTemporaryDir dir;
+        writeFile(dir.filePath("new.json"), json);
+        writeFile(dir.filePath("old.json"), themeJson("Old", "light"));
+        ThemeManager manager(dir.path());
+        QVERIFY2(manager.problems().isEmpty(), qPrintable(manager.problems().join('\n')));
+        manager.select("New");
+        QCOMPARE(manager.iconTheme(), QString("Papirus"));
+        manager.select("Old");
+        QCOMPARE(manager.currentName(), QString("Old"));
+        QVERIFY(manager.iconTheme().isEmpty());
     }
 
     void badValuesFallBackWithAProblem()

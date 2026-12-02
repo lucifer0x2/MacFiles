@@ -26,6 +26,8 @@ class ThemeManager : public QObject
     Q_PROPERTY(QString selection READ selection WRITE select NOTIFY selectionChanged)
     Q_PROPERTY(QString currentName READ currentName NOTIFY currentChanged)
     Q_PROPERTY(bool dark READ isDark NOTIFY currentChanged)
+    // The icon theme the current theme names (format 2), as written; empty when none.
+    Q_PROPERTY(QString iconTheme READ iconTheme NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY currentChanged)
     Q_PROPERTY(bool systemDark READ systemDark WRITE setSystemDark NOTIFY systemDarkChanged)
@@ -45,6 +47,9 @@ public:
     QString selection() const { return m_selection; } // empty = follow the system
     QString currentName() const { return m_current.name; }
     bool isDark() const { return m_current.dark; }
+    QString iconTheme() const { return m_current.iconTheme; }
+    // Names of every theme that can be picked, built-in and user.
+    QStringList names() const;
     QVariantMap colors() const;
     QVariantMap metrics() const;
     bool systemDark() const { return m_systemDark; }

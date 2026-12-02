@@ -460,9 +460,12 @@ private slots:
         // Settings has the same guide, its buttons and the switch back.
         QQuickWindow *settings = ui.window->findChild<QQuickWindow *>("settingsWindow");
         QVERIFY(settings);
-        settings->setHeight(900); // the whole section in sight, nothing to scroll
         settings->show();
         QVERIFY(QTest::qWaitForWindowExposed(settings));
+        // The whole section in sight, below the theme and icon pickers, nothing to scroll. Resized
+        // once shown: a window shown before keeps its old content size when resized while hidden.
+        settings->resize(settings->width(), 1400);
+        QTRY_COMPARE(settings->contentItem()->height(), 1400.0);
         QQuickItem *section = settings->findChild<QQuickItem *>("settingsFolderAccess");
         QVERIFY(section);
         const auto press = [settings, section](const char *name) {

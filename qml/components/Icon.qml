@@ -4,12 +4,11 @@ import QtQuick
 import QtQuick.Effects
 import MacFiles
 
-// An upstream GNOME icon from assets/icons, by file name without ".svg".
-// Symbolic icons are tinted with `color`, as GTK does at runtime; full-color
-// icons (`symbolic: false`) are drawn as they are, by the icon provider
-// (AppKit). Qt's SVG renderer draws masks wrong, so symbolic icons that use
-// them go through the provider too; AppKit in turn draws nothing of the GTK
-// "grappa" icons (nautilus-edit-find), which Qt draws well.
+// An icon by freedesktop name, from the icon theme in use (IconThemes), else
+// the upstream GNOME icon in assets/icons. Symbolic icons are tinted with
+// `color`, as GTK does at runtime; full-color icons (`symbolic: false`) are
+// drawn as they are. The icon provider picks the renderer (AppKit for
+// full-color SVGs and masks, Qt for other symbolic SVGs), see IconProvider.h.
 Item {
     id: root
 
@@ -17,8 +16,8 @@ Item {
     property bool symbolic: true
     property color color: Theme.windowFg
     property real size: 16
-    // Symbolic icons with masks: run `grep -l "<mask" assets/icons/*-symbolic.svg`.
-    readonly property var masked: ["nautilus-search-filters-symbolic"]
+    // Which icon theme: IconThemes.currentKey, or a theme's `key` for a preview.
+    property string theme: IconThemes.currentKey
 
     implicitWidth: size
     implicitHeight: size
@@ -26,8 +25,7 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: !root.name ? "" : root.symbolic && !root.masked.includes(root.name) ? "qrc:/icons/" + root.name + ".svg"
-                                                                             : "image://icon/" + root.name
+        source: root.name ? "image://icon/" + (root.symbolic ? "s/" : "c/") + root.theme + "/" + root.name : ""
         sourceSize: Qt.size(root.size * Screen.devicePixelRatio, root.size * Screen.devicePixelRatio)
         visible: !root.symbolic
         smooth: true

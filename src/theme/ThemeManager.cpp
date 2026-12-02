@@ -167,9 +167,18 @@ QVariantList ThemeManager::themes() const
             {QStringLiteral("dark"), theme.dark},
             {QStringLiteral("user"), theme.user},
             {QStringLiteral("overridesBuiltin"), theme.overridesBuiltin},
+            {QStringLiteral("iconTheme"), theme.iconTheme},
             {QStringLiteral("preview"), preview},
         });
     }
+    return list;
+}
+
+QStringList ThemeManager::names() const
+{
+    QStringList list;
+    for (const ThemeData &theme : m_themes)
+        list.append(theme.name);
     return list;
 }
 

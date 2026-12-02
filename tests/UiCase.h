@@ -67,6 +67,8 @@ protected:
         }
         if (QWindow *settings = ui.window->findChild<QWindow *>("settingsWindow"))
             settings->hide();
+        ui.icons.select(QString());
+        ui.themeImport.dismiss();
         // The keyboard goes to the focus window only. A window shown and hidden
         // by a test may still have its activation queued: let it come first.
         QCoreApplication::processEvents();

@@ -16,7 +16,11 @@ struct ParseResult {
 };
 
 // Parses one theme file (docs/THEMES.md). `label` names the file in problems.
+// Reads every format version from kOldestFormatVersion to kFormatVersion.
 ParseResult parseTheme(const QByteArray &json, const QString &label);
+
+// A theme file of the current format version with what `theme` holds.
+QByteArray themeJson(const ThemeData &theme);
 
 // Reads every *.json directly inside `directory`, in file-name order.
 // A missing directory yields an empty list and no problem.

@@ -7,7 +7,9 @@
 #include "Devices.h"
 #include "DiskAccess.h"
 #include "FileClipboard.h"
+#include "IconThemes.h"
 #include "QmlRegistration.h"
+#include "ThemeImport.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
@@ -46,6 +48,9 @@ struct UiHarness {
     DiskAccess access; // not saved anywhere; granted unless a test says otherwise
     bool fullDiskAccess = true; // what the fake check answers
     int privacySettingsOpened = 0; // times the UI opened System Settings; it never really opens
+    IconThemes icons{tempPath("icons")}; // not saved anywhere
+    ThemeImport themeImport{&themes};
+    QString importChoice; // what the stand-in for the Open panel answers; empty = cancel
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     QQuickItem *view = nullptr;
@@ -82,10 +87,11 @@ struct UiHarness {
         access.setCheckFunction([this] { return fullDiskAccess; });
         access.setOpenFunction([this] { ++privacySettingsOpened; });
         access.check();
+        themeImport.setChooseFunction([this] { return importChoice; });
         theme::installUiFont();
         registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings, &devices, &bookmarks,
-                            &trash, &access});
-        installImageProviders(&engine);
+                            &trash, &access, &icons, &themeImport});
+        installImageProviders(&engine, &icons);
         folder.setHomePath(home());
         folder.setPath(home());
         settings.setGrid(false);

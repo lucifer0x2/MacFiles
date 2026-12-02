@@ -15,6 +15,7 @@ struct ThemeData {
     bool dark = false;
     bool user = false;
     bool overridesBuiltin = false;
+    QString iconTheme; // optional (format 2): the icon theme the theme asks for
     QHash<QString, QColor> colors;
     QHash<QString, double> metrics;
 };

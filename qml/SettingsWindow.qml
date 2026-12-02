@@ -1,7 +1,8 @@
 import QtQuick
 import MacFiles
 
-// Settings: theme picker, the user theme folder and problems found in it.
+// Settings: color theme picker, GNOME theme import, problems in theme files, icon theme picker
+// and Folder Access (the Full Disk Access guide).
 Window {
     id: root
 
@@ -54,6 +55,10 @@ Window {
                         onClicked: ThemeManager.selection = modelData.name
                     }
                 }
+            }
+
+            GnomeThemeImport {
+                width: parent.width
             }
 
             // Hidden for now, kept on purpose: the themes-folder hint and its
@@ -117,6 +122,10 @@ Window {
                         wrapMode: Text.Wrap
                     }
                 }
+            }
+
+            IconThemePicker {
+                width: parent.width
             }
 
             // Full Disk Access: the startup guide, always reachable here.

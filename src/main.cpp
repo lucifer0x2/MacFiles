@@ -3,7 +3,9 @@
 #include "Devices.h"
 #include "DiskAccess.h"
 #include "FileClipboard.h"
+#include "IconThemes.h"
 #include "QmlRegistration.h"
+#include "ThemeImport.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
@@ -77,10 +79,13 @@ int main(int argc, char *argv[])
     TrashBin trash(&operations, QDir::homePath(), &settings);
     DiskAccess access(&settings);
     access.check();
-    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash, &access});
+    IconThemes icons(QDir::homePath() + QStringLiteral("/.macfiles/icons"), &settings);
+    ThemeImport themeImport(&themes);
+    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash,
+                        &access, &icons, &themeImport});
 
     QQmlApplicationEngine engine;
-    installImageProviders(&engine);
+    installImageProviders(&engine, &icons);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("MacFiles", "Main");

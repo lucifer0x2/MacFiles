@@ -77,6 +77,12 @@ history and the docs, not here.
   `~/.macfiles/icons/` with fallback to the bundled Adwaita icons fits. Users install third-party
   themes themselves; the app ships only Adwaita. Naming an icon theme in a theme file is a
   format change (see the Theme file rule in `AGENTS.md`).
+  Done (2026-12-02): the importer (`src/theme/GnomeThemeImporter.*`), the icon theme loader
+  (`src/core/IconTheme.*`), the picker in Settings and `iconTheme` in theme format 2; the
+  picker's choice wins over the theme's field. Not done: GNOME archives must be unpacked by
+  hand, `.symbolic.png` and XPM icons are not read, and an icon name a theme lacks falls back
+  to Adwaita's file for that name, not to a shorter name of the theme (GTK's dash fallback).
+  Details in `docs/THEMES.md`.
 - **13** (feasibility: medium; spike first). The material is AppKit's `NSGlassEffectView`
   (macOS 26+, in the current SDK). Qt 6.12 has no glass support, and QML draws the whole window
   in one Metal layer, so only native parts (window buttons, the `NSToolbar` from

@@ -5,6 +5,7 @@
 #include "Devices.h"
 #include "FileClipboard.h"
 #include "IconProvider.h"
+#include "IconThemes.h"
 #include "QmlTypes.h"
 #include "ThumbnailProvider.h"
 #include "TrashBin.h"
@@ -58,11 +59,18 @@ void registerQmlBackend(const QmlBackend &backend)
     qmltypes::setBackend(backend);
     // The Trash view shows the result of emptying at once.
     QObject::connect(backend.trash, &TrashBin::emptied, folder, &core::FolderModel::refreshNow);
+
+    // Automatic icons follow the icon theme the color theme names.
+    theme::ThemeManager *themes = backend.themes;
+    IconThemes *icons = backend.icons;
+    const auto applyIconTheme = [themes, icons] { icons->setRequested(themes->currentName(), themes->iconTheme()); };
+    QObject::connect(themes, &theme::ThemeManager::currentChanged, icons, applyIconTheme);
+    applyIconTheme();
 }
 
-void installImageProviders(QQmlEngine *engine)
+void installImageProviders(QQmlEngine *engine, const IconThemes *icons)
 {
     // The engine owns both.
-    engine->addImageProvider(QStringLiteral("icon"), new IconProvider);
+    engine->addImageProvider(QStringLiteral("icon"), new IconProvider(icons ? icons->library() : nullptr));
     engine->addImageProvider(QStringLiteral("thumbnail"), new ThumbnailProvider);
 }
