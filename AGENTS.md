@@ -62,7 +62,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Done: app shell, themes, upstream icons, file operations with undo/redo, selection, native drag and drop, context menu, grid and list views, sorting, type icons, image thumbnails, offscreen UI tests; groups 7, 8 (no translations), 9, 12 on `feat/roadmap-7-8-9-12`.
 - In progress (`docs/ROADMAP.md`): 4 navigation (left: tabs, windows, Recent, Starred, network), 5 search (fd, `scripts/fetch-fd.sh`; left: Stop, custom dates), 6 Properties.
 - Open: drag picture shows only the grabbed item for a multi-selection; no auto-scroll while dragging; thumbnails only for images (not HEIC); no completion in the location entry; no cancel for long copies. Not started: 10, 11, 13.
-- Full-color icons go through `IconProvider` (AppKit); Qt's SVG renderer breaks on masks. New file types get their icon in `src/core/FileIcons.cpp`.
+- Icons (full-color, symbolic, icon themes) go through `IconProvider`; AppKit draws full-color and masked SVGs. Packages get thumbnails (`ThumbnailProvider`). New file types: `src/core/FileIcons.cpp`.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 
 ## References

@@ -32,34 +32,37 @@ QImage fileIcon(const QString &path, const QSize &pixels)
 {
     if (pixels.isEmpty() || !QFileInfo::exists(path))
         return {};
+    // Called on Qt's image-loading threads: Core Graphics only, no
+    // NSGraphicsContext, whose current-context state AppKit keeps per thread
+    // and documents as unsafe to share.
     @autoreleasepool {
         NSImage *icon = [NSWorkspace.sharedWorkspace iconForFile:path.toNSString()];
-        NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
-                                                                           pixelsWide:pixels.width()
-                                                                           pixelsHigh:pixels.height()
-                                                                        bitsPerSample:8
-                                                                      samplesPerPixel:4
-                                                                             hasAlpha:YES
-                                                                             isPlanar:NO
-                                                                       colorSpaceName:NSDeviceRGBColorSpace
-                                                                          bytesPerRow:0
-                                                                         bitsPerPixel:0];
-        NSGraphicsContext *context = bitmap ? [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap] : nil;
-        if (!icon || !context)
+        if (!icon)
             return {};
-        // The icon picks the representation that suits the size drawn.
-        [NSGraphicsContext saveGraphicsState];
-        [NSGraphicsContext setCurrentContext:context];
-        [icon drawInRect:NSMakeRect(0, 0, pixels.width(), pixels.height())
-                fromRect:NSZeroRect
-               operation:NSCompositingOperationSourceOver
-                fraction:1.0];
-        [NSGraphicsContext restoreGraphicsState];
+        // One point per pixel, so the icon picks the representation that
+        // suits the pixel size asked for (the caller asks for Retina pixels).
+        NSRect proposed = NSMakeRect(0, 0, pixels.width(), pixels.height());
+        CGImageRef picture = [icon CGImageForProposedRect:&proposed
+                                                  context:nil
+                                                    hints:@{NSImageHintCTM: [NSAffineTransform transform]}];
+        if (!picture)
+            return {};
 
-        // The bitmap dies with the pool; hand back a copy of its pixels.
-        const QImage view(bitmap.bitmapData, pixels.width(), pixels.height(), bitmap.bytesPerRow,
-                          QImage::Format_RGBA8888_Premultiplied);
-        return view.copy();
+        QImage image(pixels, QImage::Format_RGBA8888_Premultiplied);
+        if (image.isNull())
+            return {};
+        image.fill(Qt::transparent);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef context = CGBitmapContextCreate(image.bits(), size_t(image.width()), size_t(image.height()), 8,
+                                                     size_t(image.bytesPerLine()), space,
+                                                     CGBitmapInfo(kCGImageAlphaPremultipliedLast) | kCGBitmapByteOrder32Big);
+        CGColorSpaceRelease(space);
+        if (!context)
+            return {};
+        CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+        CGContextDrawImage(context, CGRectMake(0, 0, pixels.width(), pixels.height()), picture);
+        CGContextRelease(context);
+        return image;
     }
 }
 
