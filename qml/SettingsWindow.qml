@@ -131,7 +131,7 @@ Window {
             // Full Disk Access: the startup guide, always reachable here.
             Text {
                 topPadding: 8
-                text: "Folder Access"
+                text: qsTr("Folder Access")
                 color: Theme.windowFg
                 font.pixelSize: Theme.fontSize + 5
                 font.bold: true
@@ -162,13 +162,13 @@ Window {
                         TextButton {
                             objectName: "settingsOpenPrivacy"
                             visible: !DiskAccess.fullDiskAccess
-                            text: "Open System Settings"
+                            text: qsTr("Open System Settings")
                             kind: "suggested"
                             onClicked: DiskAccess.openSettings()
                         }
                         TextButton {
                             objectName: "settingsCheckAccess"
-                            text: "Check Again"
+                            text: qsTr("Check Again")
                             onClicked: {
                                 DiskAccess.check()
                                 accessGuide.checkedAgain = true
@@ -177,7 +177,7 @@ Window {
                     }
                     CheckButton {
                         objectName: "settingsGuideAtStart"
-                        text: "Show this guide when the app starts without it"
+                        text: qsTr("Show this guide when the app starts without it")
                         checked: DiskAccess.guideAtStart
                         onToggled: DiskAccess.guideAtStart = !DiskAccess.guideAtStart
                     }

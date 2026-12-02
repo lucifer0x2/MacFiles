@@ -21,17 +21,17 @@ class IconThemes : public QObject
 {
     Q_OBJECT
     // Installed themes the picker offers: {id, name, comment, key}.
-    Q_PROPERTY(QVariantList themes READ themes NOTIFY themesChanged)
-    Q_PROPERTY(QStringList problems READ problems NOTIFY problemsChanged)
+    Q_PROPERTY(QVariantList themes READ themes NOTIFY themesChanged FINAL)
+    Q_PROPERTY(QStringList problems READ problems NOTIFY problemsChanged FINAL)
     // "" = automatic, kAdwaita, or the id (folder name) of an installed theme.
-    Q_PROPERTY(QString selection READ selection WRITE select NOTIFY selectionChanged)
-    Q_PROPERTY(QString currentName READ currentName NOTIFY currentChanged)
-    Q_PROPERTY(QString currentKey READ currentKey NOTIFY currentChanged)
-    Q_PROPERTY(QString adwaitaKey READ adwaitaKey NOTIFY themesChanged)
+    Q_PROPERTY(QString selection READ selection WRITE select NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QString currentName READ currentName NOTIFY currentChanged FINAL)
+    Q_PROPERTY(QString currentKey READ currentKey NOTIFY currentChanged FINAL)
+    Q_PROPERTY(QString adwaitaKey READ adwaitaKey NOTIFY themesChanged FINAL)
     // What Automatic takes now: the color theme's icon theme when installed, else Adwaita.
-    Q_PROPERTY(QString automaticName READ automaticName NOTIFY currentChanged)
-    Q_PROPERTY(QString automaticKey READ automaticKey NOTIFY currentChanged)
-    Q_PROPERTY(QString directory READ directory CONSTANT)
+    Q_PROPERTY(QString automaticName READ automaticName NOTIFY currentChanged FINAL)
+    Q_PROPERTY(QString automaticKey READ automaticKey NOTIFY currentChanged FINAL)
+    Q_PROPERTY(QString directory READ directory CONSTANT FINAL)
 
 public:
     static const QString kAdwaita;

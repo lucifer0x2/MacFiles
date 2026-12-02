@@ -8,7 +8,7 @@ DialogCard {
 
     signal granted()
 
-    title: "Allow Full Disk Access"
+    title: qsTr("Allow Full Disk Access")
     onDismissed: open = false
     onOpenChanged: if (open) guide.checkedAgain = false
 
@@ -32,7 +32,7 @@ DialogCard {
     CheckButton {
         objectName: "fullDiskAccessDontShow"
         anchors.horizontalCenter: parent.horizontalCenter
-        text: "Do not show this again"
+        text: qsTr("Do not show this again")
         textColor: Theme.popoverFg
         checked: !DiskAccess.guideAtStart
         onToggled: DiskAccess.guideAtStart = !DiskAccess.guideAtStart
@@ -44,14 +44,14 @@ DialogCard {
         TextButton {
             objectName: "fullDiskAccessOpenSettings"
             width: parent.width
-            text: "Open System Settings"
+            text: qsTr("Open System Settings")
             kind: "suggested"
             onClicked: DiskAccess.openSettings()
         }
         TextButton {
             objectName: "fullDiskAccessCheck"
             width: parent.width
-            text: "Check Again"
+            text: qsTr("Check Again")
             onClicked: {
                 DiskAccess.check()
                 guide.checkedAgain = true
@@ -60,7 +60,7 @@ DialogCard {
         TextButton {
             objectName: "fullDiskAccessClose"
             width: parent.width
-            text: "Not Now"
+            text: qsTr("Not Now")
             onClicked: root.open = false
         }
     }

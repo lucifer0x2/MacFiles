@@ -14,8 +14,8 @@ class QSettings;
 class DiskAccess : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool fullDiskAccess READ hasFullDiskAccess NOTIFY fullDiskAccessChanged)
-    Q_PROPERTY(bool guideAtStart READ guideAtStart WRITE setGuideAtStart NOTIFY guideAtStartChanged)
+    Q_PROPERTY(bool fullDiskAccess READ hasFullDiskAccess NOTIFY fullDiskAccessChanged FINAL)
+    Q_PROPERTY(bool guideAtStart READ guideAtStart WRITE setGuideAtStart NOTIFY guideAtStartChanged FINAL)
 
 public:
     // Both replaceable, so tests neither depend on the Mac's grants nor open System Settings.

@@ -17,8 +17,8 @@ Column {
     Text {
         width: parent.width
         text: DiskAccess.fullDiskAccess
-              ? "Full Disk Access is on. Every folder and disk opens without asking."
-              : "With Full Disk Access, the app opens every folder without asking, including Desktop, Documents, Downloads, other disks and the Trash. Without it, macOS asks for each of them."
+              ? qsTr("Full Disk Access is on. Every folder and disk opens without asking.")
+              : qsTr("With Full Disk Access, the app opens every folder without asking, including Desktop, Documents, Downloads, other disks and the Trash. Without it, macOS asks for each of them.")
         color: root.textColor
         font.pixelSize: Theme.fontSize
         horizontalAlignment: root.alignment
@@ -27,7 +27,7 @@ Column {
     Text {
         visible: !DiskAccess.fullDiskAccess
         width: parent.width
-        text: "Apps cannot ask for it. Open System Settings, turn the app on under Privacy & Security ▸ Full Disk Access, then come back."
+        text: qsTr("Apps cannot ask for it. Open System Settings, turn the app on under Privacy & Security ▸ Full Disk Access, then come back.")
         color: Theme.dimFg
         font.pixelSize: Theme.fontSize
         horizontalAlignment: root.alignment
@@ -37,7 +37,7 @@ Column {
         objectName: "fullDiskAccessStillOff"
         visible: root.checkedAgain && !DiskAccess.fullDiskAccess
         width: parent.width
-        text: "Full Disk Access is still off. If you have just turned it on, quit the app and open it again."
+        text: qsTr("Full Disk Access is still off. If you have just turned it on, quit the app and open it again.")
         color: Theme.destructive
         font.pixelSize: Theme.fontSize
         horizontalAlignment: root.alignment

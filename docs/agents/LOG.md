@@ -191,3 +191,9 @@
 - Result: 7 packages as single items (`core::setPackageKindFunction`, UTType); 8 Adwaita Sans 51.0, Nautilus app icon (`scripts/make-app-icon.sh`), `MACFILES_SIGN_IDENTITY` + `sign_app`, `package_app` dmg with licence notices; 9 `DiskAccess` with a Full Disk Access guide; 12 GNOME CSS import, freedesktop icon themes in `~/.macfiles/icons`, icon picker, theme format 2. Each checked by its subagent in a test instance, light and dark.
 - Checked (main session): `cmake --build build && ctest --test-dir build`, 15/15 passed on the merged branch.
 - Open: notarization; drop onto apps; icon theme archives, `.symbolic.png`/XPM, shortened-name fallback; on macOS 26 the system puts the Nautilus icon on a grey tile. A stale `build/` from the old name broke QML after the Qt 6.12.1 upgrade; a fresh build directory avoids it.
+
+### Review findings on groups 7, 8, 9, 12 — 2026-12-02
+
+- Assignment (main session): fix nine verified review findings on `feat/roadmap-7-8-9-12`.
+- Result: GNOME CSS resolver memoises names and bounds nesting (128) and expression length (2048); imported names always fit 64 characters and a failed second file is reported as a partial import; packages in a multi-selection count as one item; `sign-bundle.sh` resolves a SHA-1 identity; `fileIcon` renders through Core Graphics (Main Thread Checker silent before and after; output matched pixel for pixel).
+- Checked: `cmake --build build && ctest --test-dir build`, 15/15 passed.

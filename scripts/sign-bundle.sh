@@ -20,14 +20,28 @@ bundle=${1:?usage: sign-bundle.sh [--if-needed] BUNDLE.app IDENTITY}
 identity=${2:?usage: sign-bundle.sh [--if-needed] BUNDLE.app IDENTITY}
 [[ -d "$bundle/Contents" ]] || { echo "sign-bundle: $bundle is not an app bundle" >&2; exit 1; }
 
+# The name codesign prints as the Authority: a SHA-1 is looked up in the keychain (read only).
+identity_name() {
+  local identities hash
+  if [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+    identities=$(security find-identity -v -p codesigning 2>/dev/null) || return 0
+    hash=$(tr '[:lower:]' '[:upper:]' <<<"$identity")
+    # Lines read: `  1) <SHA-1> "<name>"`.
+    awk -v hash="$hash" '$2 == hash { sub(/^[^"]*"/, ""); sub(/"$/, ""); print; exit }' <<<"$identities"
+  else
+    printf '%s\n' "$identity"
+  fi
+}
+
 signed_by_identity() {
-  local details
+  local details name
   codesign --verify --deep --strict "$bundle" 2>/dev/null || return 1
   details=$(codesign -dvv "$bundle" 2>&1) || return 1
   if [[ "$identity" == - ]]; then
     grep -q '^Signature=adhoc' <<<"$details"
   else
-    grep -qxF "Authority=$identity" <<<"$details"
+    name=$(identity_name)
+    [[ -n "$name" ]] && grep -qxF "Authority=$name" <<<"$details"
   fi
 }
 
