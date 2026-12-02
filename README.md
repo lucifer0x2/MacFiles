@@ -33,8 +33,8 @@ shortcuts and scrolling.
 - **Search**: recursive search from the current folder, ranked like upstream, accent-insensitive,
   with type and date filters. Walking is done by [fd](https://github.com/sharkdp/fd).
 - **Properties**: type, size, folder contents, dates, access, and the pixel size of images.
-- **Themes**: light and dark Adwaita themes, Automatic follows macOS, and your own themes as
-  small JSON files ([docs/THEMES.md](docs/THEMES.md)).
+- **Themes**: light and dark Adwaita themes, Automatic follows macOS, your own themes as small
+  JSON files, GNOME color themes imported, freedesktop icon themes ([docs/THEMES.md](docs/THEMES.md)).
 
 ## Build and run
 
@@ -80,17 +80,21 @@ Pick a theme in **Settings** (`Cmd+,`) or **View ▸ Theme**. A theme is a JSON 
 leave out come from the built-in theme of the same appearance. The format and an example are in
 [docs/THEMES.md](docs/THEMES.md).
 
+**Settings ▸ Import GNOME Theme…** turns a GTK 4 / libadwaita theme folder or `.css` file into
+such a theme (colors only). Freedesktop icon themes copied into `~/.macfiles/icons/` appear
+under **Settings ▸ Icons**; icons a theme lacks come from Adwaita.
+
 ## Roadmap
 
 Planned next, with a feasibility note for each, in [docs/ROADMAP.md](docs/ROADMAP.md): tabs and
-windows, Recent and Starred, Open With and Open in Terminal, a fast space-bar preview, importing
-GNOME color and icon themes, folder access asked once, and an optional Liquid Glass look.
+windows, Recent and Starred, Open With and Open in Terminal, a fast space-bar preview, folder
+access asked once, and an optional Liquid Glass look.
 
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, modules and their boundaries.
 - [docs/ROADMAP.md](docs/ROADMAP.md): feature groups and their status.
-- [docs/THEMES.md](docs/THEMES.md): theme file format and loading rules.
+- [docs/THEMES.md](docs/THEMES.md): theme file format, loading rules, GNOME import, icon themes.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to prepare a change.
 - [AGENTS.md](AGENTS.md): rules for coding agents working on the project.
 

@@ -2,7 +2,9 @@
 #include "Bookmarks.h"
 #include "Devices.h"
 #include "FileClipboard.h"
+#include "IconThemes.h"
 #include "QmlRegistration.h"
+#include "ThemeImport.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
@@ -72,10 +74,13 @@ int main(int argc, char *argv[])
     Devices devices;
     Bookmarks bookmarks(&settings);
     TrashBin trash(&operations, QDir::homePath(), &settings);
-    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash});
+    IconThemes icons(QDir::homePath() + QStringLiteral("/.macfiles/icons"), &settings);
+    ThemeImport themeImport(&themes);
+    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash,
+                        &icons, &themeImport});
 
     QQmlApplicationEngine engine;
-    installImageProviders(&engine);
+    installImageProviders(&engine, &icons);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("MacFiles", "Main");

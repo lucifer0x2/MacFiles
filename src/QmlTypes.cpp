@@ -84,4 +84,14 @@ TrashBin *TrashForeign::create(QQmlEngine *, QJSEngine *engine)
     return handOut(backendFor(engine).trash);
 }
 
+IconThemes *IconThemesForeign::create(QQmlEngine *, QJSEngine *engine)
+{
+    return handOut(backendFor(engine).icons);
+}
+
+ThemeImport *ThemeImportForeign::create(QQmlEngine *, QJSEngine *engine)
+{
+    return handOut(backendFor(engine).themeImport);
+}
+
 } // namespace qmltypes

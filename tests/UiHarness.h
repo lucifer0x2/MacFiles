@@ -6,7 +6,9 @@
 #include "Bookmarks.h"
 #include "Devices.h"
 #include "FileClipboard.h"
+#include "IconThemes.h"
 #include "QmlRegistration.h"
+#include "ThemeImport.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
@@ -40,6 +42,9 @@ struct UiHarness {
     TrashBin trash{&operations, tempPath("home")};
     int trashEmptied = 0; // times the UI emptied the Trash; nothing is deleted
     theme::ThemeManager themes{tempPath("themes")};
+    IconThemes icons{tempPath("icons")}; // not saved anywhere
+    ThemeImport themeImport{&themes};
+    QString importChoice; // what the stand-in for the Open panel answers; empty = cancel
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     QQuickItem *view = nullptr;
@@ -72,9 +77,10 @@ struct UiHarness {
         devices.setSources([this] { return volumes; }, [](const QString &) { return true; },
                            [this](const QString &path, QString *) { ejected.append(path); return true; });
         trash.setEmptyFunction([this](QString *) { ++trashEmptied; return true; });
+        themeImport.setChooseFunction([this] { return importChoice; });
         registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings, &devices, &bookmarks,
-                            &trash});
-        installImageProviders(&engine);
+                            &trash, &icons, &themeImport});
+        installImageProviders(&engine, &icons);
         folder.setHomePath(home());
         folder.setPath(home());
         settings.setGrid(false);

@@ -7,16 +7,16 @@ behavior and look; nothing links against GTK, GLib or GVfs.
 
 | Layer | Path | May depend on | Responsibility |
 | --- | --- | --- | --- |
-| Core | `src/core` | Qt Core, Qt Concurrent | Folder listing (sorting, hidden files, icon per file type), search, navigation history, places, file operations. No UI, no platform headers. |
-| Theme | `src/theme` | Qt Gui | Theme files to tokens; registry, user overrides, selection. |
+| Core | `src/core` | Qt Core, Qt Concurrent | Folder listing (sorting, hidden files, icon per file type), search, navigation history, places, file operations, icon theme lookup. No UI, no platform headers. |
+| Theme | `src/theme` | Qt Gui | Theme files to tokens; registry, user overrides, selection; GNOME theme import. |
 | Platform | `src/platform/macos` | Qt Gui, AppKit | Objective-C++. The only code that includes AppKit. |
-| UI library | `qml`, `src/AppController.*`, `src/FileClipboard.*`, `src/ViewSettings.*`, `src/IconProvider.*`, `src/ThumbnailProvider.*`, `src/QmlRegistration.*`, `src/QmlTypes.*` | all of the above | The QML module `Nautilus` (views and components, no business logic) and the objects it talks to. A static library, so the app and the UI tests load the same UI. |
+| UI library | `qml`, `src/AppController.*`, `src/FileClipboard.*`, `src/ViewSettings.*`, `src/IconProvider.*`, `src/IconThemes.*`, `src/ThemeImport.*`, `src/ThumbnailProvider.*`, `src/QmlRegistration.*`, `src/QmlTypes.*` | all of the above | The QML module `Nautilus` (views and components, no business logic) and the objects it talks to. A static library, so the app and the UI tests load the same UI. |
 | App | `src/main.cpp` | UI library | Creates the objects and starts the engine. |
 
 Dependencies point downward only; `scripts/check-layers.sh` (the `check_layers` test) fails on an include from a higher layer. QML reaches C++ through singletons of the `MacFiles` module, declared as foreign types in
 `src/QmlTypes.h` so qmllint and qmlcachegen know them: `ThemeManager`, `Folder` (a `core::FolderModel`),
 `FileOps` (`core::FileOperations`), `Clipboard` (`FileClipboard`), `ViewSettings`, `App`, `Devices`,
-`Bookmarks`, `Trash`, and the creatable `ItemProperties`. `registerQmlBackend` hands over the objects;
+`Bookmarks`, `Trash`, `IconThemes`, `ThemeImport`, and the creatable `ItemProperties`. `registerQmlBackend` hands over the objects;
 each engine keeps the set it was given first, and the JS engine never owns them.
 
 ## Window chrome
@@ -213,20 +213,26 @@ singleton, whose color properties animate, so a theme change cross-fades the who
 
 Unmodified upstream SVGs in `assets/icons` (sources and licences in its README).
 `qml/components/Icon.qml` tints symbolic icons at runtime and draws full-color icons as they are.
-Full-color icons are rasterized by AppKit (`IconProvider`, `platform::renderSvg`): Qt's SVG
-renderer paints a black box behind icons that use masks, as several Adwaita icons do. Symbolic
-icons with masks (listed in `Icon.qml`) take the same path; the others stay with Qt, because
-AppKit draws nothing of GTK's "grappa" icons. Upstream moved its folder-search icon to grappa
+Every icon, symbolic or not, is one lookup by freedesktop name: `image://icon/<kind>/<theme
+key>/<name>` (`IconProvider`). The key names the icon theme and the reload generation
+(`IconThemes`), so a theme change or a reload changes every icon URL and the views fetch their
+icons again; the QML image cache does the rest. `core::IconThemeLibrary` finds the file in an
+installed freedesktop theme (`~/.macfiles/icons`, see `docs/THEMES.md`) and caches the answer
+until the next reload; a name no theme has comes from the bundled set.
+Full-color SVGs are rasterized by AppKit (`platform::renderSvg`): Qt's SVG renderer paints a
+black box behind icons that use masks, as several Adwaita icons do. Symbolic SVGs that contain a
+mask take the same path; the others stay with Qt, because AppKit draws nothing of GTK's
+"grappa" icons. PNG icons are scaled by Qt. Upstream moved its folder-search icon to grappa
 strokes that only GTK draws, so the last plain version is used.
 
 ## Tests
 
-`tests/` holds Qt Test cases. `tst_theme`, `tst_fileops`, `tst_folder` and `tst_search` cover C++ logic (`tst_search` and the
+`tests/` holds Qt Test cases. `tst_theme`, `tst_gnome_import`, `tst_icontheme`, `tst_fileops`, `tst_folder` and `tst_search` cover C++ logic (`tst_search` and the
 search case of `tst_ui_search` run the fd the build fetched); `tst_ui`
 and `tst_views` load the real QML on the offscreen platform (`tests/UiHarness.h`) and drive it
 with mouse and key events, so no window appears. The UI cases are split by area and share one fixture (`tests/UiCase.h`):
 `tst_ui` (selection, keyboard, drops), `tst_ui_dialogs` (dialogs, menus, Properties, toast), `tst_ui_navigation`
-(path bar, sidebar, bookmarks) and `tst_ui_search` (search, filters, hits arriving). All of them use temporary directories and never touch the real `~/.macfiles`, the Trash
+(path bar, sidebar, bookmarks), `tst_ui_search` (search, filters, hits arriving) and `tst_ui_settings` (icon theme picker, GNOME theme import, with a stand-in for the Open panel). All of them use temporary directories and never touch the real `~/.macfiles`, the Trash
 or the user's clipboard.
 
 `tests/bench_scroll.cpp` is a benchmark, not a test: it is built but not run by `ctest`.

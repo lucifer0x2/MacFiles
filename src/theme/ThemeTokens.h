@@ -7,7 +7,10 @@
 // The token vocabulary of a theme file. docs/THEMES.md documents every entry.
 namespace theme {
 
-inline constexpr int kFormatVersion = 1;
+// The version written by this build; every version from kOldestFormatVersion on is read.
+// 2 added the optional "iconTheme" field.
+inline constexpr int kFormatVersion = 2;
+inline constexpr int kOldestFormatVersion = 1;
 
 struct NumberToken {
     QString name;

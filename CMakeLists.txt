@@ -15,6 +15,7 @@ qt_add_library(macfiles_core STATIC
     src/core/FolderEntry.cpp src/core/FolderEntry.h
     src/core/FolderModel.cpp src/core/FolderModel.h
     src/core/FolderSort.cpp src/core/FolderSort.h
+    src/core/IconTheme.cpp src/core/IconTheme.h
     src/core/ItemProperties.cpp src/core/ItemProperties.h
     src/core/Location.cpp src/core/Location.h
     src/core/Places.cpp src/core/Places.h
@@ -30,6 +31,8 @@ target_link_libraries(macfiles_core PUBLIC Qt6::Core Qt6::Concurrent)
 qt_add_library(macfiles_theme STATIC
     src/theme/ThemeColor.cpp src/theme/ThemeColor.h
     src/theme/ThemeData.h
+    src/theme/GnomeCss.cpp src/theme/GnomeCss.h
+    src/theme/GnomeThemeImporter.cpp src/theme/GnomeThemeImporter.h
     src/theme/ThemeLoader.cpp src/theme/ThemeLoader.h
     src/theme/ThemeManager.cpp src/theme/ThemeManager.h
     src/theme/ThemeTokens.cpp src/theme/ThemeTokens.h)
@@ -46,12 +49,14 @@ qt_add_library(macfiles_platform STATIC
     src/platform/macos/Pointer.mm src/platform/macos/Pointer.h
     src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h
     src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h
-    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h)
+    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h
+    src/platform/macos/OpenPanel.mm src/platform/macos/OpenPanel.h)
 target_include_directories(macfiles_platform PUBLIC src)
-target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO")
+target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO"
+    "-framework UniformTypeIdentifiers")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
     src/platform/macos/Pointer.mm src/platform/macos/FileDrag.mm
-    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm
+    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm src/platform/macos/OpenPanel.mm
     PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
@@ -63,6 +68,8 @@ qt_add_library(macfiles_ui STATIC
     src/DragImage.cpp src/DragImage.h
     src/FileClipboard.cpp src/FileClipboard.h
     src/IconProvider.cpp src/IconProvider.h
+    src/IconThemes.cpp src/IconThemes.h
+    src/ThemeImport.cpp src/ThemeImport.h
     src/QmlRegistration.cpp src/QmlRegistration.h
     src/QmlTypes.cpp src/QmlTypes.h
     src/ThumbnailProvider.cpp src/ThumbnailProvider.h
@@ -101,12 +108,15 @@ qt_add_qml_module(macfiles_ui
         qml/EmptyTrashDialog.qml
         qml/PropertiesDialog.qml
         qml/SettingsWindow.qml
+        qml/GnomeThemeImport.qml
+        qml/IconThemePicker.qml
         qml/components/Icon.qml
         qml/components/FileThumbnail.qml
         qml/components/HeaderButton.qml
         qml/components/SidebarRow.qml
         qml/components/SidebarSeparator.qml
         qml/components/ThemeCard.qml
+        qml/components/IconThemeCard.qml
         qml/components/TextButton.qml
         qml/components/FilterChip.qml
         qml/components/DialogCard.qml
@@ -232,12 +242,20 @@ qt_add_executable(tst_theme tests/tst_theme.cpp)
 target_link_libraries(tst_theme PRIVATE macfiles_theme Qt6::Test)
 add_test(NAME tst_theme COMMAND tst_theme)
 
+qt_add_executable(tst_gnome_import tests/tst_gnome_import.cpp)
+target_link_libraries(tst_gnome_import PRIVATE macfiles_theme Qt6::Test)
+add_test(NAME tst_gnome_import COMMAND tst_gnome_import)
+
+qt_add_executable(tst_icontheme tests/tst_icontheme.cpp)
+target_link_libraries(tst_icontheme PRIVATE macfiles_core Qt6::Test)
+add_test(NAME tst_icontheme COMMAND tst_icontheme)
+
 qt_add_executable(tst_fileops tests/tst_fileops.cpp)
 target_link_libraries(tst_fileops PRIVATE macfiles_core Qt6::Test)
 add_test(NAME tst_fileops COMMAND tst_fileops)
 
 # The UI cases, by area; they share the fixture in tests/UiCase.h.
-foreach(ui_test tst_ui tst_ui_dialogs tst_ui_navigation tst_ui_search)
+foreach(ui_test tst_ui tst_ui_dialogs tst_ui_navigation tst_ui_search tst_ui_settings)
     qt_add_executable(${ui_test} tests/${ui_test}.cpp)
     target_link_libraries(${ui_test} PRIVATE macfiles_ui Qt6::Test Qt6::Widgets)
     target_compile_definitions(${ui_test} PRIVATE FD_PROGRAM="${FD_DIR}/fd")

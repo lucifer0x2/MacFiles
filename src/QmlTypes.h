@@ -13,6 +13,8 @@
 #include "Bookmarks.h"
 #include "Devices.h"
 #include "FileClipboard.h"
+#include "IconThemes.h"
+#include "ThemeImport.h"
 #include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
@@ -116,6 +118,24 @@ struct TrashForeign {
     QML_SINGLETON
 public:
     static TrashBin *create(QQmlEngine *, QJSEngine *engine);
+};
+
+struct IconThemesForeign {
+    Q_GADGET
+    QML_FOREIGN(IconThemes)
+    QML_NAMED_ELEMENT(IconThemes)
+    QML_SINGLETON
+public:
+    static IconThemes *create(QQmlEngine *, QJSEngine *engine);
+};
+
+struct ThemeImportForeign {
+    Q_GADGET
+    QML_FOREIGN(ThemeImport)
+    QML_NAMED_ELEMENT(ThemeImport)
+    QML_SINGLETON
+public:
+    static ThemeImport *create(QQmlEngine *, QJSEngine *engine);
 };
 
 } // namespace qmltypes

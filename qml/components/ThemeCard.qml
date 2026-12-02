@@ -19,6 +19,7 @@ Item {
     Accessible.name: name
     Accessible.checked: selected
     Accessible.onPressAction: root.clicked()
+    Accessible.onToggleAction: root.clicked() // what macOS sends to a radio button
 
     Rectangle {
         id: frame

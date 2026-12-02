@@ -55,4 +55,15 @@ std::optional<QColor> parseColor(const QString &text)
     return parseFunction(trimmed.toLower());
 }
 
+QString formatColor(const QColor &color)
+{
+    if (color.alpha() == 255)
+        return color.name(QColor::HexRgb);
+    return QStringLiteral("rgba(%1, %2, %3, %4)")
+        .arg(color.red())
+        .arg(color.green())
+        .arg(color.blue())
+        .arg(QString::number(color.alphaF(), 'g', 3));
+}
+
 } // namespace theme

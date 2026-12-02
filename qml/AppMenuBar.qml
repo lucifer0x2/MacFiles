@@ -230,7 +230,7 @@ Platform.MenuBar {
         Platform.MenuItem {
             text: qsTr("Reload Themes")
             shortcut: "Ctrl+Shift+R"
-            onTriggered: ThemeManager.reload()
+            onTriggered: { ThemeManager.reload(); IconThemes.reload() }
         }
     }
 

@@ -5,7 +5,9 @@ class Bookmarks;
 class Devices;
 class TrashBin;
 class FileClipboard;
+class IconThemes;
 class QQmlEngine;
+class ThemeImport;
 class ViewSettings;
 namespace core {
 class FileOperations;
@@ -28,9 +30,12 @@ struct QmlBackend {
     Devices *devices;
     Bookmarks *bookmarks;
     TrashBin *trash;
+    IconThemes *icons;
+    ThemeImport *themeImport;
 };
 
 void registerQmlBackend(const QmlBackend &backend);
 
-// Adds the image providers the QML module uses (`image://icon/...`, `image://thumbnail/...`).
-void installImageProviders(QQmlEngine *engine);
+// Adds the image providers the QML module uses (`image://icon/...`, `image://thumbnail/...`);
+// icons come from the themes of `icons`, or only the bundled ones when it is null.
+void installImageProviders(QQmlEngine *engine, const IconThemes *icons);

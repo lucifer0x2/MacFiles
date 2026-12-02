@@ -57,7 +57,50 @@ void readMetrics(const QJsonObject &object, const QString &label, ThemeData *the
     }
 }
 
+// "iconTheme" arrived with format 2; a version 1 file keeps its old meaning.
+void readIconTheme(const QJsonObject &root, int version, const QString &label, ThemeData *theme, QStringList *problems)
+{
+    const QJsonValue value = root.value(QStringLiteral("iconTheme"));
+    if (value.isUndefined())
+        return;
+    if (version < 2) {
+        problems->append(QStringLiteral("%1: \"iconTheme\" needs \"formatVersion\": 2, ignored").arg(label));
+        return;
+    }
+    const QString name = value.toString().trimmed();
+    if (!value.isString() || name.isEmpty() || name.size() > kMaxNameLength || name.contains(QLatin1Char('/'))) {
+        problems->append(QStringLiteral("%1: \"iconTheme\" must be the name of an icon theme, ignored").arg(label));
+        return;
+    }
+    theme->iconTheme = name;
+}
+
 } // namespace
+
+QByteArray themeJson(const ThemeData &theme)
+{
+    QJsonObject colors;
+    for (auto it = theme.colors.begin(); it != theme.colors.end(); ++it)
+        colors.insert(it.key(), formatColor(it.value()));
+    QJsonObject metrics;
+    for (auto it = theme.metrics.begin(); it != theme.metrics.end(); ++it)
+        metrics.insert(it.key(), it.value());
+
+    QJsonObject root{
+        {QStringLiteral("formatVersion"), kFormatVersion},
+        {QStringLiteral("name"), theme.name},
+        {QStringLiteral("appearance"), theme.dark ? QStringLiteral("dark") : QStringLiteral("light")},
+    };
+    if (!theme.author.isEmpty())
+        root.insert(QStringLiteral("author"), theme.author);
+    if (!theme.iconTheme.isEmpty())
+        root.insert(QStringLiteral("iconTheme"), theme.iconTheme);
+    if (!colors.isEmpty())
+        root.insert(QStringLiteral("colors"), colors);
+    if (!metrics.isEmpty())
+        root.insert(QStringLiteral("metrics"), metrics);
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
 
 ParseResult parseTheme(const QByteArray &json, const QString &label)
 {
@@ -75,8 +118,9 @@ ParseResult parseTheme(const QByteArray &json, const QString &label)
         return reject(QStringLiteral("top level must be an object"));
 
     const QJsonObject root = document.object();
-    if (root.value(QStringLiteral("formatVersion")).toInt(-1) != kFormatVersion)
-        return reject(QStringLiteral("\"formatVersion\" must be %1").arg(kFormatVersion));
+    const int version = root.value(QStringLiteral("formatVersion")).toInt(-1);
+    if (version < kOldestFormatVersion || version > kFormatVersion)
+        return reject(QStringLiteral("\"formatVersion\" must be %1 to %2").arg(kOldestFormatVersion).arg(kFormatVersion));
 
     ThemeData theme;
     theme.name = root.value(QStringLiteral("name")).toString().trimmed();
@@ -88,6 +132,7 @@ ParseResult parseTheme(const QByteArray &json, const QString &label)
         return reject(QStringLiteral("\"appearance\" must be \"light\" or \"dark\""));
     theme.dark = appearance == QLatin1String("dark");
     theme.author = root.value(QStringLiteral("author")).toString().trimmed();
+    readIconTheme(root, version, label, &theme, &result.problems);
 
     readColors(root.value(QStringLiteral("colors")).toObject(), label, &theme, &result.problems);
     readMetrics(root.value(QStringLiteral("metrics")).toObject(), label, &theme, &result.problems);
