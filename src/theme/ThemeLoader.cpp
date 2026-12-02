@@ -13,7 +13,6 @@ namespace theme {
 namespace {
 
 constexpr qint64 kMaxFileSize = 256 * 1024;
-constexpr int kMaxNameLength = 64;
 
 void readColors(const QJsonObject &object, const QString &label, ThemeData *theme, QStringList *problems)
 {

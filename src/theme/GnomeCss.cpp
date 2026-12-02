@@ -9,8 +9,6 @@ namespace theme::gnome {
 
 namespace {
 
-constexpr int kMaxDepth = 64;
-
 QString stripComments(const QString &css)
 {
     QString out;
@@ -276,18 +274,52 @@ std::optional<QColor> Resolver::reference(const QString &name, QString *why)
         *why = QStringLiteral("refers to @%1, which is not defined").arg(name);
         return std::nullopt;
     }
-    if (m_stack.contains(name) || m_stack.size() > kMaxDepth) {
+    // A name already evaluated gives the same answer again: a sheet that
+    // refers to a name many times costs one evaluation of it, not one per path.
+    if (const auto known = m_resolved.constFind(name); known != m_resolved.cend()) {
+        if (!known->color)
+            *why = known->why;
+        return known->color;
+    }
+    if (m_stack.contains(name)) {
         *why = QStringLiteral("refers to itself through @%1").arg(name);
         return std::nullopt;
     }
     m_used.insert(name);
     m_stack.append(name);
-    const std::optional<QColor> color = evaluate(m_values.value(name), why);
+    QString reason;
+    const std::optional<QColor> color = evaluate(m_values.value(name), &reason);
     m_stack.removeLast();
+    // A name that met a cycle is part of it, so remembering its failure is
+    // right too. Too deep a nesting depends on where the name was reached from.
+    if (color || !m_tooDeep)
+        m_resolved.insert(name, {color, reason});
+    if (!color)
+        *why = reason;
     return color;
 }
 
 std::optional<QColor> Resolver::evaluate(const QString &expression, QString *why)
+{
+    if (m_nesting == 0)
+        m_tooDeep = false;
+    if (m_nesting >= kMaxNesting) {
+        m_tooDeep = true;
+        *why = QStringLiteral("nests colors more than %1 levels deep").arg(kMaxNesting);
+        return std::nullopt;
+    }
+    // Each level reads its whole text, so the length bounds the work too.
+    if (expression.size() > kMaxExpressionLength) {
+        *why = QStringLiteral("is longer than %1 characters, too long for a color").arg(kMaxExpressionLength);
+        return std::nullopt;
+    }
+    ++m_nesting;
+    const std::optional<QColor> color = evaluateExpression(expression, why);
+    --m_nesting;
+    return color;
+}
+
+std::optional<QColor> Resolver::evaluateExpression(const QString &expression, QString *why)
 {
     static const QRegularExpression call(QStringLiteral(R"(^([A-Za-z-]+)\s*\((.*)\)$)"),
                                          QRegularExpression::DotMatchesEverythingOption);

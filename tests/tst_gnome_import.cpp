@@ -6,6 +6,7 @@
 #include "theme/ThemeManager.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -116,6 +117,40 @@ private slots:
         QVERIFY(!resolver.evaluate("image(red)", &why));
         QVERIFY(!resolver.evaluate("@nowhere", &why));
         QVERIFY(why.contains("@nowhere"));
+    }
+
+    // A hostile sheet cannot make the import slow or overflow the stack: each
+    // name is evaluated once and nesting has a limit.
+    void boundsTheCostOfHostileSheets()
+    {
+        QElapsedTimer timer;
+        timer.start();
+        gnome::Defines doubling{{"a0", "#336699"}};
+        for (int i = 1; i <= 40; ++i)
+            doubling.append({QString("a%1").arg(i), QString("mix(@a%1, @a%1, .5)").arg(i - 1)});
+        gnome::Resolver resolver(doubling, gnome::paletteColor);
+        QString why;
+        COMPARE_COLOR(*resolver.resolve("a40", &why), QColor(0x33, 0x66, 0x99)); // 2^40 paths without the memo
+
+        const auto nested = [](int levels) {
+            return QString("alpha(").repeated(levels) + "#336699" + QString(",1)").repeated(levels);
+        };
+        QVERIFY(resolver.evaluate(nested(100), &why));
+        QVERIFY(!resolver.evaluate(nested(200), &why));
+        QVERIFY2(why.contains("levels deep"), qPrintable(why));
+        QVERIFY(!resolver.evaluate(nested(100000), &why));
+        QVERIFY2(why.contains("too long"), qPrintable(why));
+        QVERIFY(resolver.evaluate("alpha(alpha(@a40, 1), 1)", &why)); // the limit is not left behind
+
+        // Too deep depends on where a name is reached from, so it is not remembered.
+        gnome::Defines chain{{"c0", "#ffffff"}};
+        for (int i = 1; i <= 200; ++i)
+            chain.append({QString("c%1").arg(i), QString("@c%1").arg(i - 1)});
+        gnome::Resolver chained(chain, gnome::paletteColor);
+        QVERIFY(!chained.resolve("c200", &why));
+        QVERIFY2(why.contains("levels deep"), qPrintable(why));
+        COMPARE_COLOR(*chained.resolve("c100", &why), QColor(255, 255, 255));
+        QVERIFY(timer.elapsed() < 2000);
     }
 
     void readsALibadwaitaThemeFolder()
@@ -254,6 +289,81 @@ private slots:
         manager.reload();
         QCOMPARE(manager.themes().size(), 6);
         QVERIFY(manager.problems().isEmpty());
+    }
+
+    // However long the source's name, every name written loads: trimmed and
+    // within the loader's limit, with " Dark" and a number.
+    void longNamesStillFitAndLoad()
+    {
+        QTemporaryDir dir;
+        const QString longName = QString("abc ").repeated(20).trimmed(); // a cut can end on a space
+        QVERIFY(writeFile(dir.filePath(longName + ".css"),
+                          "@define-color window_bg_color #ffffff;\n"
+                          "@media (prefers-color-scheme: dark) {\n  @define-color window_bg_color #000000;\n}\n"));
+        const QString themes = dir.filePath("themes");
+        ThemeManager manager(themes);
+        QStringList written;
+        for (int round = 0; round < 2; ++round) {
+            const GnomeImport result = importGnomeTheme(dir.filePath(longName + ".css"), themes, manager.names());
+            QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+            QCOMPARE(result.themes.size(), 2);
+            QVERIFY(result.themes.at(1).theme.name.contains(" Dark"));
+            for (const ImportedTheme &theme : result.themes) {
+                QVERIFY2(theme.theme.name.size() <= kMaxNameLength, qPrintable(theme.theme.name));
+                QCOMPARE(theme.theme.name, theme.theme.name.trimmed());
+                written.append(theme.theme.name);
+            }
+            manager.reload();
+            QVERIFY2(manager.problems().isEmpty(), qPrintable(manager.problems().join('\n')));
+            for (const QString &name : written)
+                QVERIFY2(manager.names().contains(name), qPrintable(name));
+        }
+        QCOMPARE(written.size(), 4);
+
+        // Past " 99" the name itself gets shorter.
+        const QString solid = QString("x").repeated(80);
+        QVERIFY(writeFile(dir.filePath(solid + ".css"), readFile(dir.filePath(longName + ".css"))));
+        const QString dark = QString("x").repeated(kMaxNameLength - 8) + " Dark";
+        QStringList taken{dark};
+        for (int n = 2; n <= 99; ++n)
+            taken.append(dark + " " + QString::number(n));
+        const GnomeImport crowded = importGnomeTheme(dir.filePath(solid + ".css"), themes, taken);
+        QVERIFY2(crowded.error.isEmpty(), qPrintable(crowded.error));
+        const QString name = crowded.themes.at(1).theme.name;
+        QVERIFY2(name.endsWith(" 100") && name.size() <= kMaxNameLength && name == name.trimmed(), qPrintable(name));
+        manager.reload();
+        QVERIFY(manager.names().contains(name));
+    }
+
+    void numbersAreAddedToNamesWithPercentSigns()
+    {
+        QTemporaryDir dir;
+        QVERIFY(writeFile(dir.filePath("a%1b.css"), "@define-color window_bg_color #ffffff;\n"));
+        const GnomeImport result = importGnomeTheme(dir.filePath("a%1b.css"), dir.filePath("themes"), {"a%1b"});
+        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+        QCOMPARE(result.themes.at(0).theme.name, QString("a%1b 2"));
+    }
+
+    // When the second file cannot be written, the first stays and is the only one reported.
+    void aFailedSecondFileLeavesAPartialImport()
+    {
+        QTemporaryDir dir;
+        QVERIFY(writeFile(dir.filePath("sea.css"),
+                          "@define-color window_bg_color #ffffff;\n"
+                          "@media (prefers-color-scheme: dark) {\n  @define-color window_bg_color #000000;\n}\n"));
+        const QString themes = dir.filePath("themes");
+        QVERIFY(QDir().mkpath(themes));
+        // A link to nothing: not "there" for the name check, yet never written through.
+        QVERIFY(QFile::link(dir.filePath("nowhere"), themes + "/sea-dark.json"));
+        const GnomeImport result = importGnomeTheme(dir.filePath("sea.css"), themes, {});
+        QVERIFY(result.error.contains("sea-dark.json"));
+        QVERIFY(result.error.contains("sea Dark"));
+        QCOMPARE(result.themes.size(), 1);
+        QCOMPARE(result.themes.at(0).theme.name, QString("sea"));
+        QVERIFY(QFileInfo::exists(result.themes.at(0).filePath));
+        QVERIFY(!QFileInfo::exists(dir.filePath("nowhere")));
+        ThemeManager manager(themes);
+        QVERIFY(manager.names().contains("sea"));
     }
 };
 

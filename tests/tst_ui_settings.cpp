@@ -3,6 +3,7 @@
 
 #include <QImage>
 #include <QQuickImageProvider>
+#include <QScopeGuard>
 
 namespace {
 
@@ -236,6 +237,30 @@ private slots:
         QVERIFY(close);
         clickInSettings(close);
         QTRY_VERIFY(!result->isVisible());
+    }
+
+    // The dark file cannot be written: the light one is reported as a partial
+    // import and selected, though the system is dark.
+    void partialGnomeImportSelectsWhatLoaded()
+    {
+        QVERIFY(writeFile(ui.tempPath("gnome/Sea/gtk-4.0/gtk.css"),
+                          "@define-color window_bg_color #e0f0ff;\n"
+                          "@media (prefers-color-scheme: dark) {\n  @define-color window_bg_color #001020;\n}\n"));
+        QVERIFY(QDir().mkpath(ui.tempPath("themes")));
+        QVERIFY(QFile::link(ui.tempPath("nowhere"), ui.tempPath("themes/sea-dark.json")));
+        const bool systemDark = ui.themes.systemDark();
+        const auto restore = qScopeGuard([this, systemDark] { ui.themes.setSystemDark(systemDark); });
+        ui.themes.setSystemDark(true);
+
+        ui.themeImport.importFrom(ui.tempPath("gnome/Sea"));
+        const QVariantMap report = ui.themeImport.result();
+        QVERIFY(!report.value("ok").toBool());
+        QVERIFY2(report.value("title").toString().startsWith("Imported Sea only."), qPrintable(report.value("title").toString()));
+        QVERIFY(report.value("title").toString().contains("sea-dark.json"));
+        QCOMPARE(report.value("themes").toStringList(), QStringList({"Sea"}));
+        QVERIFY(!report.value("imported").toStringList().isEmpty());
+        QCOMPARE(ui.themes.currentName(), QString("Sea"));
+        QVERIFY(ui.themes.names().contains("Sea") && !ui.themes.names().contains("Sea Dark"));
     }
 };
 

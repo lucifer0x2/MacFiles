@@ -10,6 +10,9 @@
 
 namespace theme {
 
+// The longest theme (and icon theme) name a file may give, after trimming.
+inline constexpr int kMaxNameLength = 64;
+
 struct ParseResult {
     std::optional<ThemeData> theme; // empty when the file is rejected
     QStringList problems;           // human-readable, prefixed with the label

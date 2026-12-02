@@ -17,6 +17,15 @@ using gnome::Defines;
 
 constexpr qint64 kMaxCssSize = 4 * 1024 * 1024;
 constexpr int kMaxImportDepth = 4;
+// The source's name leaves room for " Dark" and a number up to " 99"; past
+// that, uniqueName shortens the name itself.
+constexpr int kMaxSourceNameLength = kMaxNameLength - int(sizeof(" Dark") - 1) - int(sizeof(" 99") - 1);
+
+// At most `length` characters, trimmed as the theme loader trims names.
+QString fitName(const QString &name, int length)
+{
+    return name.trimmed().left(length).trimmed();
+}
 
 // Token, then the GNOME names that set it, preferred first: libadwaita's,
 // then the GTK 3 names older themes still define.
@@ -151,7 +160,7 @@ Source findSource(const QString &path)
     source.iconTheme = meta.value(QStringLiteral("IconTheme"));
     if (source.name.trimmed().isEmpty())
         source.name = QStringLiteral("Imported");
-    source.name = source.name.trimmed().left(58); // room for " Dark" and a number
+    source.name = fitName(source.name, kMaxSourceNameLength);
     return source;
 }
 
@@ -313,9 +322,12 @@ QString uniqueName(const QString &base, const QStringList &taken)
         return std::any_of(taken.cbegin(), taken.cend(),
                            [&name](const QString &other) { return other.compare(name, Qt::CaseInsensitive) == 0; });
     };
-    QString name = base;
-    for (int n = 2; isTaken(name); ++n)
-        name = QStringLiteral("%1 %2").arg(base).arg(n);
+    // The base is shortened when the number would not fit, so the name always loads.
+    QString name = fitName(base, kMaxNameLength);
+    for (int n = 2; isTaken(name); ++n) {
+        const QString suffix = QLatin1Char(' ') + QString::number(n);
+        name = fitName(base, kMaxNameLength - int(suffix.size())) + suffix;
+    }
     return name;
 }
 
@@ -366,16 +378,20 @@ GnomeImport importGnomeTheme(const QString &source, const QString &themesDirecto
     }
     QStringList taken = takenNames;
     const QDir dir(themesDirectory);
-    for (ImportedTheme &imported : result.themes) {
+    for (qsizetype i = 0; i < result.themes.size(); ++i) {
+        ImportedTheme &imported = result.themes[i];
         imported.theme.name = uniqueName(imported.theme.name, taken);
         taken.append(imported.theme.name);
         const QString stem = fileStem(imported.theme.name);
         QString path = dir.filePath(stem + QStringLiteral(".json"));
         for (int n = 2; QFileInfo::exists(path); ++n)
-            path = dir.filePath(QStringLiteral("%1-%2.json").arg(stem).arg(n));
+            path = dir.filePath(QStringLiteral("%1-%2.json").arg(stem, QString::number(n)));
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write(themeJson(imported.theme)) < 0) {
-            result.error = QStringLiteral("%1 cannot be written").arg(QFileInfo(path).fileName());
+            // What was written stays (nothing is deleted); the result lists only that.
+            result.error = QStringLiteral("%1 cannot be written, so \"%2\" was not imported")
+                               .arg(QFileInfo(path).fileName(), imported.theme.name);
+            result.themes.resize(i);
             return result;
         }
         imported.filePath = path;

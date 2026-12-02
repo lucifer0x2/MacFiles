@@ -146,10 +146,14 @@ GTK 3 names stand in when the libadwaita name is missing: `theme_bg_color`/`bg_c
   becomes `iconTheme`.
 - **Dropped**, and listed in the message Settings shows after the import: widget style rules,
   named colors with no token, values that cannot be read (`currentColor`, unknown functions,
-  references to undefined colors, cycles).
+  references to undefined colors, cycles, values nested more than 128 levels deep or longer
+  than 2048 characters).
 - **Never overwrites.** A name already taken (built-in or user theme) gets a number ("Nord 2"),
-  and so does a file name already present. The imported theme that matches the macOS
-  appearance is selected; tokens the import left out come from the built-in theme as usual.
+  and so does a file name already present. Names are shortened to fit the 64-character limit,
+  " Dark" and the number included. The imported theme that matches the macOS appearance is
+  selected, among those that load; tokens the import left out come from the built-in theme as
+  usual. When the second file cannot be written, the first one stays and the message says the
+  import was partial.
 
 ## Icon themes
 
