@@ -36,6 +36,9 @@ shortcuts and scrolling.
   double-click, and offer Show Contents in the context menu.
 - **Themes**: light and dark Adwaita themes, Automatic follows macOS, your own themes as small
   JSON files, GNOME color themes imported, freedesktop icon themes ([docs/THEMES.md](docs/THEMES.md)).
+  The interface uses GNOME's Adwaita Sans font and the Nautilus app icon.
+- **Folder access**: builds are signed with one identity, so macOS keeps the folder access you
+  granted across rebuilds; a guide helps turn on Full Disk Access ([Signing](#signing)).
 
 ## Build and run
 
@@ -93,7 +96,7 @@ Development certificate, pass `-DMACFILES_SIGN_IDENTITY="<name or SHA-1>"`; `-` 
 Check a build with `codesign -dv --verbose=2 build/MacFiles.app`.
 
 Without Full Disk Access the app shows a short guide when it starts, until you tick "Do not
-show this again"; the guide is always in **Settings**. It opens System Settings at Privacy &
+show this again"; the guide is always in **Settings ▸ Folder Access**. It opens System Settings at Privacy &
 Security ▸ Full Disk Access, since apps cannot ask for it themselves.
 
 A self-contained app (Qt inside, signed and verified with `codesign --verify --deep --strict`)
@@ -115,9 +118,16 @@ Pick a theme in **Settings** (`Cmd+,`) or **View ▸ Theme**. A theme is a JSON 
 leave out come from the built-in theme of the same appearance. The format and an example are in
 [docs/THEMES.md](docs/THEMES.md).
 
-**Settings ▸ Import GNOME Theme…** turns a GTK 4 / libadwaita theme folder or `.css` file into
-such a theme (colors only). Freedesktop icon themes copied into `~/.macfiles/icons/` appear
-under **Settings ▸ Icons**; icons a theme lacks come from Adwaita.
+**Settings ▸ Import GNOME Theme…** turns a GTK 4 / libadwaita theme into such a theme (colors
+only, from its `@define-color` lines). Choose the theme's folder (the one holding `gtk-4.0/`),
+its `gtk-4.0` folder, or a single `.css` file; unpack archives first. `gtk.css` gives one theme,
+and `gtk-dark.css` or a dark `@media` block adds a "… Dark" one. A card lists the colors that
+were imported, made from others, or dropped. Themes that set their colors directly in widget
+rules rather than with `@define-color` import only partly.
+
+Freedesktop icon themes (a folder with an `index.theme`, such as those packaged for Linux
+desktops) copied into `~/.macfiles/icons/` appear under **Settings ▸ Icons**; **View ▸ Reload
+Themes** picks up new ones. Icons a theme lacks come from Adwaita.
 
 ## Roadmap
 
