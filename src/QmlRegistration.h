@@ -3,6 +3,7 @@
 class AppController;
 class Bookmarks;
 class Devices;
+class DiskAccess;
 class TrashBin;
 class FileClipboard;
 class QQmlEngine;
@@ -28,6 +29,7 @@ struct QmlBackend {
     Devices *devices;
     Bookmarks *bookmarks;
     TrashBin *trash;
+    DiskAccess *access;
 };
 
 void registerQmlBackend(const QmlBackend &backend);

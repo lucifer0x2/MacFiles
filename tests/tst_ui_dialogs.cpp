@@ -1,8 +1,10 @@
 // Dialogs and menus: the context menu, the name, conflict, Empty Trash and
-// Properties dialogs, the menu bar, the popover menu and the toast.
+// Properties dialogs, the menu bar, the popover menu, the toast, the Full Disk
+// Access guide and the UI font.
 #include "UiCase.h"
 
 #include <QAccessible>
+#include <QFontInfo>
 #include <QImage>
 
 class UiDialogsTest : public QObject, private UiCase
@@ -364,6 +366,120 @@ private slots:
         QTRY_VERIFY(QFileInfo::exists(original));
         QVERIFY(!QFileInfo::exists(moved));
         toast->setProperty("shown", false);
+    }
+
+    // Without Full Disk Access the guide is offered once a run; its buttons
+    // open System Settings (a fake here) and check again.
+    void fullDiskAccessGuideIsOfferedOnce()
+    {
+        QQuickItem *dialog = ui.window->findChild<QQuickItem *>("fullDiskAccessDialog");
+        QVERIFY(dialog);
+        QVERIFY(!dialog->property("open").toBool()); // the harness starts with access
+
+        ui.fullDiskAccess = false;
+        ui.access.check();
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "offerAccessGuide"));
+        QVERIFY(dialog->property("open").toBool());
+        QVERIFY(!ui.view->isEnabled()); // an overlay
+
+        ui.click(UiHarness::centerOf(dialog->findChild<QQuickItem *>("fullDiskAccessOpenSettings")));
+        QCOMPARE(ui.privacySettingsOpened, 1);
+        QVERIFY(dialog->property("open").toBool());
+
+        QQuickItem *stillOff = dialog->findChild<QQuickItem *>("fullDiskAccessStillOff");
+        QVERIFY(stillOff && !stillOff->isVisible());
+        ui.click(UiHarness::centerOf(dialog->findChild<QQuickItem *>("fullDiskAccessCheck")));
+        QVERIFY(stillOff->isVisible());
+        QVERIFY(dialog->property("open").toBool());
+
+        ui.click(UiHarness::centerOf(dialog->findChild<QQuickItem *>("fullDiskAccessClose")));
+        QVERIFY(!dialog->property("open").toBool());
+        QTRY_VERIFY(ui.view->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "offerAccessGuide"));
+        QVERIFY(!dialog->property("open").toBool()); // not twice in a run
+        QCOMPARE(ui.privacySettingsOpened, 1);
+    }
+
+    // Once access is on, Check Again closes the guide and says so.
+    void fullDiskAccessGuideClosesWhenGranted()
+    {
+        QQuickItem *dialog = ui.window->findChild<QQuickItem *>("fullDiskAccessDialog");
+        QObject *toast = ui.window->findChild<QObject *>("toast");
+        QVERIFY(dialog && toast);
+        ui.fullDiskAccess = false;
+        ui.access.check();
+        dialog->setProperty("open", true);
+        QTRY_COMPARE(dialog->findChild<QQuickItem *>("dialogCard")->opacity(), 1.0);
+
+        ui.fullDiskAccess = true; // turned on in System Settings meanwhile
+        ui.click(UiHarness::centerOf(dialog->findChild<QQuickItem *>("fullDiskAccessCheck")));
+        QVERIFY(ui.access.hasFullDiskAccess());
+        QVERIFY(!dialog->property("open").toBool());
+        QVERIFY(toast->property("shown").toBool());
+        toast->setProperty("shown", false);
+    }
+
+    // "Do not show this again" turns the guide at start off, and Settings back on.
+    void fullDiskAccessGuideCanBeTurnedOff()
+    {
+        QQuickItem *dialog = ui.window->findChild<QQuickItem *>("fullDiskAccessDialog");
+        QVERIFY(dialog);
+        ui.fullDiskAccess = false;
+        ui.access.check();
+        dialog->setProperty("open", true);
+        QQuickItem *dontShow = dialog->findChild<QQuickItem *>("fullDiskAccessDontShow");
+        QVERIFY(dontShow);
+        QTRY_COMPARE(dialog->findChild<QQuickItem *>("dialogCard")->opacity(), 1.0);
+        QVERIFY(!dontShow->property("checked").toBool());
+
+        ui.click(UiHarness::centerOf(dontShow));
+        QVERIFY(!ui.access.guideAtStart());
+        QVERIFY(dontShow->property("checked").toBool());
+        dialog->setProperty("open", false);
+
+        // Settings has the same guide, its buttons and the switch back.
+        QQuickWindow *settings = ui.window->findChild<QQuickWindow *>("settingsWindow");
+        QVERIFY(settings);
+        settings->setHeight(900); // the whole section in sight, nothing to scroll
+        settings->show();
+        QVERIFY(QTest::qWaitForWindowExposed(settings));
+        QQuickItem *section = settings->findChild<QQuickItem *>("settingsFolderAccess");
+        QVERIFY(section);
+        const auto press = [settings, section](const char *name) {
+            QQuickItem *item = section->findChild<QQuickItem *>(name);
+            QVERIFY(item && item->isVisible());
+            QTest::mouseClick(settings, Qt::LeftButton, Qt::NoModifier, UiHarness::centerOf(item));
+        };
+        const int opened = ui.privacySettingsOpened;
+        press("settingsOpenPrivacy");
+        QCOMPARE(ui.privacySettingsOpened, opened + 1);
+        ui.waitOutDoubleClick();
+        press("settingsGuideAtStart");
+        QVERIFY(ui.access.guideAtStart());
+        QVERIFY(!dontShow->property("checked").toBool());
+        ui.waitOutDoubleClick();
+        ui.fullDiskAccess = true;
+        press("settingsCheckAccess");
+        QVERIFY(ui.access.hasFullDiskAccess());
+        QVERIFY(!section->findChild<QQuickItem *>("settingsOpenPrivacy")->isVisible());
+    }
+
+    // The UI font is the bundled Adwaita Sans, with real weights for names.
+    void textUsesAdwaitaSans()
+    {
+        QObject *theme = ui.engine.singletonInstance<QObject *>("MacFiles", "Theme");
+        QVERIFY(theme);
+        QCOMPARE(theme->property("fontFamily").toString(), QString("Adwaita Sans"));
+        QCOMPARE(QGuiApplication::font().family(), QString("Adwaita Sans")); // theme::installUiFont
+        QQuickItem *title = UiHarness::findVisual(ui.window->contentItem(), [](QQuickItem *item) {
+            return QByteArray(item->metaObject()->className()).startsWith("QQuickText")
+                && item->property("text").toString() == "a.txt";
+        });
+        QVERIFY(title);
+        QFont font = title->property("font").value<QFont>();
+        QCOMPARE(QFontInfo(font).family(), QString("Adwaita Sans"));
+        QCOMPARE(font.weight(), QFont::Medium); // Theme.nameWeight
+        QCOMPARE(QFontInfo(font).styleName(), QString("Medium"));
     }
 };
 

@@ -118,6 +118,62 @@ Window {
                     }
                 }
             }
+
+            // Full Disk Access: the startup guide, always reachable here.
+            Text {
+                topPadding: 8
+                text: "Folder Access"
+                color: Theme.windowFg
+                font.pixelSize: Theme.fontSize + 5
+                font.bold: true
+            }
+
+            Rectangle {
+                objectName: "settingsFolderAccess"
+                width: parent.width
+                height: accessColumn.height + 28
+                radius: Theme.radiusCard
+                color: Theme.cardBg
+                border.width: 1
+                border.color: Theme.border
+
+                Column {
+                    id: accessColumn
+                    x: 14
+                    y: 14
+                    width: parent.width - 28
+                    spacing: 12
+
+                    FullDiskAccessGuide {
+                        id: accessGuide
+                        width: parent.width
+                    }
+                    Row {
+                        spacing: 8
+                        TextButton {
+                            objectName: "settingsOpenPrivacy"
+                            visible: !DiskAccess.fullDiskAccess
+                            text: "Open System Settings"
+                            kind: "suggested"
+                            onClicked: DiskAccess.openSettings()
+                        }
+                        TextButton {
+                            objectName: "settingsCheckAccess"
+                            text: "Check Again"
+                            onClicked: {
+                                DiskAccess.check()
+                                accessGuide.checkedAgain = true
+                            }
+                        }
+                    }
+                    CheckButton {
+                        objectName: "settingsGuideAtStart"
+                        text: "Show this guide when the app starts without it"
+                        checked: DiskAccess.guideAtStart
+                        onToggled: DiskAccess.guideAtStart = !DiskAccess.guideAtStart
+                    }
+                }
+            }
         }
     }
 }

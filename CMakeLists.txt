@@ -32,12 +32,16 @@ qt_add_library(macfiles_theme STATIC
     src/theme/ThemeData.h
     src/theme/ThemeLoader.cpp src/theme/ThemeLoader.h
     src/theme/ThemeManager.cpp src/theme/ThemeManager.h
-    src/theme/ThemeTokens.cpp src/theme/ThemeTokens.h)
+    src/theme/ThemeTokens.cpp src/theme/ThemeTokens.h
+    src/theme/UiFont.cpp src/theme/UiFont.h)
 target_include_directories(macfiles_theme PUBLIC src)
 target_link_libraries(macfiles_theme PUBLIC Qt6::Gui)
 qt_add_resources(macfiles_theme "builtin_themes" PREFIX "/" FILES
     themes/adwaita-light.json
     themes/adwaita-dark.json)
+# Adwaita Sans, the UI font (assets/fonts/README.md).
+qt_add_resources(macfiles_theme "fonts" PREFIX "/fonts" BASE assets/fonts FILES
+    assets/fonts/AdwaitaSans-Regular.ttf)
 
 # --- platform: the only AppKit user ------------------------------------------
 qt_add_library(macfiles_platform STATIC
@@ -46,12 +50,13 @@ qt_add_library(macfiles_platform STATIC
     src/platform/macos/Pointer.mm src/platform/macos/Pointer.h
     src/platform/macos/FileDrag.mm src/platform/macos/FileDrag.h
     src/platform/macos/SvgRender.mm src/platform/macos/SvgRender.h
-    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h)
+    src/platform/macos/ImageInfo.mm src/platform/macos/ImageInfo.h
+    src/platform/macos/FullDiskAccess.mm src/platform/macos/FullDiskAccess.h)
 target_include_directories(macfiles_platform PUBLIC src)
 target_link_libraries(macfiles_platform PUBLIC Qt6::Gui "-framework AppKit" "-framework ImageIO")
 set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/macos/Workspace.mm
     src/platform/macos/Pointer.mm src/platform/macos/FileDrag.mm
-    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm
+    src/platform/macos/SvgRender.mm src/platform/macos/ImageInfo.mm src/platform/macos/FullDiskAccess.mm
     PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
@@ -59,6 +64,7 @@ qt_add_library(macfiles_ui STATIC
     src/AppController.cpp src/AppController.h
     src/Bookmarks.cpp src/Bookmarks.h
     src/Devices.cpp src/Devices.h
+    src/DiskAccess.cpp src/DiskAccess.h
     src/TrashBin.cpp src/TrashBin.h
     src/DragImage.cpp src/DragImage.h
     src/FileClipboard.cpp src/FileClipboard.h
@@ -101,6 +107,8 @@ qt_add_qml_module(macfiles_ui
         qml/EmptyTrashDialog.qml
         qml/PropertiesDialog.qml
         qml/SettingsWindow.qml
+        qml/FullDiskAccessDialog.qml
+        qml/FullDiskAccessGuide.qml
         qml/components/Icon.qml
         qml/components/FileThumbnail.qml
         qml/components/HeaderButton.qml
@@ -108,6 +116,7 @@ qt_add_qml_module(macfiles_ui
         qml/components/SidebarSeparator.qml
         qml/components/ThemeCard.qml
         qml/components/TextButton.qml
+        qml/components/CheckButton.qml
         qml/components/FilterChip.qml
         qml/components/DialogCard.qml
         qml/components/Toast.qml
@@ -205,12 +214,16 @@ add_custom_command(OUTPUT ${FD_DIR}/fd
 add_custom_target(fetch_fd DEPENDS ${FD_DIR}/fd)
 
 # --- app ------------------------------------------------------------------------
-qt_add_executable(MacFiles MACOSX_BUNDLE src/main.cpp)
+# The icon is upstream Nautilus's, made by scripts/make-app-icon.sh.
+set(app_icon ${CMAKE_SOURCE_DIR}/packaging/MacFiles.icns)
+set_source_files_properties(${app_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+qt_add_executable(MacFiles MACOSX_BUNDLE src/main.cpp ${app_icon})
 target_link_libraries(MacFiles PRIVATE macfiles_ui)
 set_target_properties(MacFiles PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "MacFiles"
     MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.lucifer0x2.macfiles"
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_BUNDLE_ICON_FILE MacFiles.icns
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/Info.plist.in)
 add_dependencies(MacFiles fetch_fd)
 add_custom_command(TARGET MacFiles POST_BUILD
@@ -218,6 +231,41 @@ add_custom_command(TARGET MacFiles POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${FD_DIR}/licenses
         $<TARGET_BUNDLE_CONTENT_DIR:MacFiles>/Resources/licenses/fd
     VERBATIM)
+
+# --- signing: one stable identity, so macOS keeps granted folder access ---------
+# "auto" takes the self-signed "Local Code Signing" identity when the keychain has it
+# (scripts/create-signing-identity.sh makes one), else signs ad hoc. Any identity name or
+# SHA-1 works, "-" forces ad hoc. See README, "Signing".
+set(MACFILES_SIGN_IDENTITY "auto" CACHE STRING
+    "Code-signing identity for the app: auto, an identity name or SHA-1, or - for ad hoc")
+set(sign_identity "${MACFILES_SIGN_IDENTITY}")
+if(sign_identity STREQUAL "auto")
+    execute_process(COMMAND security find-identity -v -p codesigning
+        OUTPUT_VARIABLE found_identities ERROR_QUIET)
+    if(found_identities MATCHES "\"Local Code Signing\"")
+        set(sign_identity "Local Code Signing")
+    else()
+        set(sign_identity "-")
+        message(WARNING "No \"Local Code Signing\" identity in the keychain: the app is signed ad hoc, "
+            "so macOS asks for folder access again after every build. "
+            "Run scripts/create-signing-identity.sh once, or set MACFILES_SIGN_IDENTITY.")
+    endif()
+endif()
+message(STATUS "Signing MacFiles.app with: ${sign_identity}")
+# Runs on every build, so a bundle changed without relinking (resources, Info.plist) is
+# signed again; it does nothing while the signature is valid.
+add_custom_target(sign_app ALL
+    COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/sign-bundle.sh --if-needed
+        $<TARGET_BUNDLE_DIR:MacFiles> "${sign_identity}"
+    COMMENT "Signing MacFiles.app"
+    VERBATIM)
+add_dependencies(sign_app MacFiles)
+# A self-contained, signed copy of the app (Qt inside) and a disk image of it, in <build>/package.
+add_custom_target(package_app
+    COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/package.sh ${CMAKE_BINARY_DIR} "${sign_identity}"
+    COMMENT "Packaging MacFiles.app"
+    VERBATIM)
+add_dependencies(package_app sign_app)
 
 # --- tests ----------------------------------------------------------------------
 enable_testing()
@@ -253,6 +301,10 @@ add_test(NAME tst_folder COMMAND tst_folder)
 qt_add_executable(tst_trash tests/tst_trash.cpp)
 target_link_libraries(tst_trash PRIVATE macfiles_ui Qt6::Test)
 add_test(NAME tst_trash COMMAND tst_trash)
+
+qt_add_executable(tst_access tests/tst_access.cpp)
+target_link_libraries(tst_access PRIVATE macfiles_ui Qt6::Test)
+add_test(NAME tst_access COMMAND tst_access)
 
 qt_add_executable(tst_views tests/tst_views.cpp)
 target_link_libraries(tst_views PRIVATE macfiles_ui Qt6::Test Qt6::Widgets)

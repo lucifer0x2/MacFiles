@@ -15,8 +15,7 @@ shortcuts and scrolling.
 <sub>Screenshots use made-up files.</sub>
 
 > **Status: early development.** Everyday browsing and file operations work, but expect gaps
-> and rough edges. Builds are not signed yet, so macOS asks again for folder access after every
-> build (see the [roadmap](docs/ROADMAP.md), group 9).
+> and rough edges. The app is not notarized: build it yourself (see [Signing](#signing)).
 
 ## Features
 
@@ -73,6 +72,40 @@ its own:
 HOME="$TMPDIR/macfiles-home" MACFILES_SETTINGS="$TMPDIR/macfiles.ini" build/MacFiles.app/Contents/MacOS/MacFiles
 ```
 
+## Signing
+
+macOS remembers folder access (Desktop, Documents, Downloads, other disks) and Full Disk Access
+per code signature. Every build is signed with the identity in the CMake option
+`MACFILES_SIGN_IDENTITY`. The default, `auto`, takes a self-signed identity named
+`Local Code Signing` when the keychain has one and otherwise signs ad hoc, with a warning:
+an ad hoc signature changes with every build, so macOS asks for access again each time.
+Create the local identity once per Mac (it asks for your password to trust the certificate
+for code signing):
+
+```bash
+scripts/create-signing-identity.sh
+```
+
+Then configure again (`cmake -S . -B build`). To use another identity, such as an Apple
+Development certificate, pass `-DMACFILES_SIGN_IDENTITY="<name or SHA-1>"`; `-` forces ad hoc.
+Check a build with `codesign -dv --verbose=2 build/MacFiles.app`.
+
+Without Full Disk Access the app shows a short guide when it starts, until you tick "Do not
+show this again"; the guide is always in **Settings**. It opens System Settings at Privacy &
+Security ▸ Full Disk Access, since apps cannot ask for it themselves.
+
+A self-contained app (Qt inside, signed and verified with `codesign --verify --deep --strict`)
+and a disk image of it:
+
+```bash
+cmake --build build --target package_app
+```
+
+Both land in `build/package/`. A local identity is trusted only on the Mac that made it.
+To give the app to others it must be signed with an Apple Developer ID certificate, with the
+hardened runtime (`codesign --options runtime`), and notarized (`xcrun notarytool submit`,
+then `xcrun stapler staple`); that needs an Apple Developer account and is not automated.
+
 ## Themes
 
 Pick a theme in **Settings** (`Cmd+,`) or **View ▸ Theme**. A theme is a JSON file in
@@ -84,7 +117,7 @@ leave out come from the built-in theme of the same appearance. The format and an
 
 Planned next, with a feasibility note for each, in [docs/ROADMAP.md](docs/ROADMAP.md): tabs and
 windows, Recent and Starred, Open With and Open in Terminal, a fast space-bar preview, importing
-GNOME color and icon themes, folder access asked once, and an optional Liquid Glass look.
+GNOME color and icon themes, and an optional Liquid Glass look.
 
 ## Documentation
 
@@ -98,6 +131,8 @@ GNOME color and icon themes, folder access asked once, and an optional Liquid Gl
 
 GPL-3.0-or-later, as upstream Nautilus ([LICENSE](LICENSE)). Icons are unmodified files from
 GNOME projects under their own licences; see [assets/icons/README.md](assets/icons/README.md).
+The UI font, Adwaita Sans, is under the SIL Open Font License 1.1
+([assets/fonts/README.md](assets/fonts/README.md)); the app icon is upstream Nautilus's.
 fd is MIT/Apache-2.0 and its licences ship inside the app bundle.
 
 MacFiles is an independent project and is not affiliated with GNOME or Apple.

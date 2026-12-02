@@ -107,3 +107,8 @@ Names follow libadwaita where it has an equivalent.
   tables above. `tests/tst_theme.cpp` fails when a built-in theme lacks a token. A new token is
   not a format change: files written without it still load and take it from the built-in theme.
 - Changing the file format: bump `kFormatVersion`, keep reading version 1, update this document.
+- Fixed tokens: a few values in `qml/Theme.qml` are not read from theme files: `headerHeight`,
+  `sidebarWidth`, `fontSize`, `nameWeight` and `fontFamily`. `fontFamily` is the UI font,
+  Adwaita Sans, bundled in `assets/fonts` and made the application's default font by
+  `theme::installUiFont` (`src/theme/UiFont.cpp`) before the UI loads, so a `Text` uses it
+  without naming it; the token names the same family for code that builds a font itself.

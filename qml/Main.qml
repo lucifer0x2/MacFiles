@@ -46,10 +46,21 @@ Window {
     // views are switched off for that time.
     readonly property bool overlayUp: nameDialog.visible || conflictDialog.visible || emptyTrashDialog.visible
                                       || propertiesDialog.visible || contextMenu.visible || searchFilters.visible
+                                      || accessDialog.visible
+
+    // Once per run, when the app starts without Full Disk Access (DiskAccess).
+    function offerAccessGuide() {
+        if (DiskAccess.takeStartupGuide())
+            accessDialog.open = true
+    }
+
+    // Back from System Settings: see whether access was turned on.
+    onActiveChanged: if (active && !DiskAccess.fullDiskAccess) DiskAccess.check()
 
     Component.onCompleted: {
         nativeHeaderHeight = App.setupMainWindow(window)
         windowButtonsWidth = App.windowButtonsWidth(window)
+        offerAccessGuide()
     }
 
     FileActions {
@@ -73,7 +84,7 @@ Window {
         objectName: "appMenuBar"
         actions: fileActions
         modal: nameDialog.open || conflictDialog.open || emptyTrashDialog.open || propertiesDialog.open
-               || contextMenu.open || searchFilters.open
+               || contextMenu.open || searchFilters.open || accessDialog.open
         blocked: menuBar.modal || window.activeFocusItem instanceof TextInput
         // As a sheet does on macOS, a dialog keeps the window from closing.
         canCloseWindow: settings.active || !menuBar.modal
@@ -269,6 +280,14 @@ Window {
         target: Trash
         function onEmptied() { toast.show(qsTr("Trash emptied"), "") }
         function onEmptyFailed(message) { toast.show(qsTr("The Trash was not emptied: %1").arg(message), "") }
+    }
+
+    FullDiskAccessDialog {
+        id: accessDialog
+        objectName: "fullDiskAccessDialog"
+        parent: content
+        onGranted: toast.show("Full Disk Access is on", "")
+        onOpenChanged: if (!open) fileList.takeFocus()
     }
 
     SettingsWindow {
