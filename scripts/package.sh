@@ -5,8 +5,9 @@
 #
 # Run it through CMake (`cmake --build build --target package_app`), which passes the identity
 # the build signs with; without IDENTITY the bundle is signed ad hoc. Steps: copy
-# BUILD_DIR/MacFiles.app to BUILD_DIR/package, put Qt inside it with macdeployqt, sign every
-# piece of code with scripts/sign-bundle.sh, check the signature with
+# BUILD_DIR/MacFiles.app to BUILD_DIR/package, put Qt inside it with macdeployqt, check that the
+# licence notices are in Contents/Resources/licenses, sign every piece of code with
+# scripts/sign-bundle.sh, check the signature with
 # `codesign --verify --deep --strict`, then write BUILD_DIR/package/MacFiles-<version>.dmg
 # (a .zip when a disk image cannot be made). Notarization is not done here: it needs an Apple
 # Developer ID; see README, "Signing".
@@ -31,6 +32,14 @@ ditto "$app" "$staged"
 
 # Qt's frameworks, plugins and the QML modules the UI imports. Signing comes after, once.
 "$deployqt" "$staged" -qmldir="$root/qml" -verbose=1
+
+# The licence notices the build puts in the bundle (CMakeLists.txt, "bundled_licenses" and fd's).
+licenses="$staged/Contents/Resources/licenses"
+for notice in MacFiles/LICENSE adwaita-fonts/LICENSE.adwaita-fonts \
+    adwaita-icon-theme/COPYING.adwaita-icon-theme nautilus-icons/NOTICE.nautilus-icons; do
+  [[ -s "$licenses/$notice" ]] || { echo "package: licence notice missing: $notice" >&2; exit 1; }
+done
+[[ -n "$(ls -A "$licenses/fd" 2>/dev/null)" ]] || { echo "package: fd's licences are missing" >&2; exit 1; }
 
 bash "$root/scripts/sign-bundle.sh" "$staged" "$identity"
 codesign --verify --deep --strict --verbose=2 "$staged"

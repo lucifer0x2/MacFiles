@@ -230,7 +230,23 @@ add_custom_target(fetch_fd DEPENDS ${FD_DIR}/fd)
 # The icon is upstream Nautilus's, made by scripts/make-app-icon.sh.
 set(app_icon ${CMAKE_SOURCE_DIR}/packaging/MacFiles.icns)
 set_source_files_properties(${app_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-qt_add_executable(MacFiles MACOSX_BUNDLE src/main.cpp ${app_icon})
+# Licence notices of the app and the third-party assets it bundles, in Resources/licenses/<part>
+# (fd's own licences are added after the build, below). scripts/package.sh checks they are there.
+set(bundled_licenses
+    "LICENSE|MacFiles"
+    "assets/fonts/LICENSE.adwaita-fonts|adwaita-fonts"
+    "assets/icons/COPYING.adwaita-icon-theme|adwaita-icon-theme"
+    "assets/icons/NOTICE.nautilus-icons|nautilus-icons")
+set(license_files)
+foreach(entry IN LISTS bundled_licenses)
+    string(REPLACE "|" ";" entry "${entry}")
+    list(GET entry 0 file)
+    list(GET entry 1 part)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/${file}
+        PROPERTIES MACOSX_PACKAGE_LOCATION Resources/licenses/${part})
+    list(APPEND license_files ${CMAKE_SOURCE_DIR}/${file})
+endforeach()
+qt_add_executable(MacFiles MACOSX_BUNDLE src/main.cpp ${app_icon} ${license_files})
 target_link_libraries(MacFiles PRIVATE macfiles_ui)
 set_target_properties(MacFiles PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "MacFiles"

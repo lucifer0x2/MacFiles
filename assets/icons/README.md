@@ -20,3 +20,8 @@ The app icon `packaging/MacFiles.icns` is made from `org.gnome.Nautilus.svg` by
 `iconutil`); run it again when the SVG is refreshed. The SVG is not in the `icons` resource.
 macOS 26 and later draw an icon that is not a rounded square on a grey rounded square; the
 upstream icon is kept as it is.
+
+`NOTICE.nautilus-icons` states the licences of the files taken from Nautilus, including the app
+icon. The build copies it, `COPYING.adwaita-icon-theme`, the fonts licence and `LICENSE` into the
+app bundle under `Contents/Resources/licenses` (`bundled_licenses` in `CMakeLists.txt`); update it
+when Nautilus icons are added or refreshed.

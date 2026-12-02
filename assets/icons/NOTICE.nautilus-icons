@@ -1,0 +1,23 @@
+Icons from GNOME Nautilus
+=========================
+
+MacFiles uses these unmodified files from GNOME Nautilus
+(https://gitlab.gnome.org/GNOME/nautilus):
+
+- nautilus-edit-find.svg (src/resources/icons/scalable/actions/edit-find.svg):
+  CC0-1.0, as stated in the file's metadata.
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+- nautilus-search-filters-symbolic.svg, nautilus-folder-search-symbolic.svg,
+  rich-text-symbolic.svg, paper-symbolic.svg, image-print-symbolic.svg
+  (src/resources/icons/scalable/actions/): the files carry no notice of their own;
+  they are part of Nautilus, which is licensed under the GNU General Public License,
+  version 3 or later (see ../MacFiles/LICENSE).
+
+- The application icon (MacFiles.icns), rendered at the sizes an .icns holds, with no
+  other change, from data/icons/hicolor/scalable/apps/org.gnome.Nautilus.svg by the
+  GNOME Design Team: CC BY-SA 4.0, as stated in the file's metadata.
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+The symbolic, places and mimetype icons from adwaita-icon-theme are covered by
+../adwaita-icon-theme/COPYING.

@@ -139,6 +139,6 @@ GPL-3.0-or-later, as upstream Nautilus ([LICENSE](LICENSE)). Icons are unmodifie
 GNOME projects under their own licences; see [assets/icons/README.md](assets/icons/README.md).
 The UI font, Adwaita Sans, is under the SIL Open Font License 1.1
 ([assets/fonts/README.md](assets/fonts/README.md)); the app icon is upstream Nautilus's.
-fd is MIT/Apache-2.0 and its licences ship inside the app bundle.
+fd is MIT/Apache-2.0. The app bundle carries all these licences in `Contents/Resources/licenses`.
 
 MacFiles is an independent project and is not affiliated with GNOME or Apple.
