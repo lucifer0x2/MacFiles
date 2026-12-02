@@ -1,6 +1,9 @@
 #include "AppController.h"
+#include "Bookmarks.h"
+#include "Devices.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
+#include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
@@ -38,7 +41,10 @@ int main(int argc, char *argv[])
     FileClipboard clipboard;
     AppController controller;
     ViewSettings view(&settings);
-    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view});
+    Devices devices;
+    Bookmarks bookmarks(&settings);
+    TrashBin trash(&operations, QDir::homePath(), &settings);
+    registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &view, &devices, &bookmarks, &trash});
 
     QQmlApplicationEngine engine;
     installImageProviders(&engine);

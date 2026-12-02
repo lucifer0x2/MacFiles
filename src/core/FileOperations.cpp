@@ -173,6 +173,15 @@ void FileOperations::trash(const QStringList &paths)
           Stack::Undo, true);
 }
 
+void FileOperations::relocate(const QList<std::pair<QString, QString>> &moves, const QString &label,
+                              const QString &message)
+{
+    QList<Step> plan;
+    for (const auto &[from, to] : moves)
+        plan.append({Step::Move, from, to});
+    start(label, message, plan, Stack::Undo, true);
+}
+
 void FileOperations::undo()
 {
     if (!canUndo())
@@ -225,8 +234,10 @@ FileOperations::Outcome FileOperations::execute(const QList<Step> &plan)
                 QStringLiteral("\"%1\" could not be moved to Trash.").arg(QFileInfo(path).fileName()));
             return false;
         }
-        if (!pathInTrash.isEmpty())
+        if (!pathInTrash.isEmpty()) {
             outcome.done.append({Step::Move, path, pathInTrash});
+            outcome.trashed.append({Step::Move, path, pathInTrash});
+        }
         return true;
     };
 
@@ -305,6 +316,14 @@ void FileOperations::complete(const QString &label, const QString &message, cons
         m_redo.clear();
     emit progressChanged();
     emit stateChanged();
+    if (!outcome.trashed.isEmpty()) {
+        QStringList originals, pathsInTrash;
+        for (const Step &step : outcome.trashed) {
+            originals.append(step.from);
+            pathsInTrash.append(step.to);
+        }
+        emit trashed(originals, pathsInTrash);
+    }
 
     if (!outcome.errors.isEmpty()) {
         const qsizetype more = outcome.errors.size() - 1;

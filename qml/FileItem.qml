@@ -16,6 +16,7 @@ Item {
     required property string filePath
     required property string iconName
     required property string thumbnail
+    required property bool hidden // shown only because hidden files are
 
     property bool selected: false
     signal pressed(int index, int button, int modifiers, point scenePosition)
@@ -30,8 +31,8 @@ Item {
     readonly property color foreground: selected ? Theme.accentFg : Theme.viewFg
     readonly property color secondary: selected ? Theme.accentFg : Theme.dimFg
 
-    // Dimmed while cut, and while it is being dragged.
-    opacity: Clipboard.cutPaths.includes(filePath) || beingDragged ? 0.5 : 1
+    // Dimmed while cut and while it is being dragged; a hidden file always is, as upstream.
+    opacity: hidden || Clipboard.cutPaths.includes(filePath) || beingDragged ? 0.5 : 1
 
     Accessible.role: Accessible.ListItem
     Accessible.name: name

@@ -12,6 +12,7 @@ Item {
     signal dismissed() // Escape or a click outside
 
     anchors.fill: parent
+    z: 10 // over the sidebar, which is raised for its compact header
     visible: open || scrim.opacity > 0
     focus: open
 

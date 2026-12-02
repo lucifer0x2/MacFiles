@@ -7,30 +7,49 @@ Rectangle {
     id: root
 
     property bool searchActive: false
+    property bool editingLocation: false // the path bar is a text field
+    property bool raised: false // the view below is scrolled: a line sets the header off from it
+    property real leadingInset: 0 // its start is covered that far by the compact sidebar's header
     signal dragStarted()
     signal zoomRequested()
     signal searchClosed()
+    signal locationClosed()
+    signal locationRejected(string location)
     signal viewMenuRequested(real x, real y) // where the menu should open, in scene coordinates
 
+    objectName: "contentHeader"
     color: Theme.headerbarBg
 
     onSearchActiveChanged: {
-        if (searchActive)
+        if (searchActive) {
+            editingLocation = false
             searchField.forceActiveFocus()
-        else
+        } else {
             searchField.clear()
+        }
     }
 
-    DragHandler {
-        target: null
-        onActiveChanged: if (active) root.dragStarted()
+    function editLocation() {
+        if (searchActive)
+            searchClosed()
+        editingLocation = true
+        locationEntry.start()
     }
-    TapHandler { onDoubleTapped: root.zoomRequested() }
+
+    WindowDragArea {
+        onDragStarted: root.dragStarted()
+        onZoomRequested: root.zoomRequested()
+    }
+    // What covers the start belongs to the sidebar; presses there are not this header's.
+    Item {
+        width: root.leadingInset
+        height: parent.height
+    }
 
     HeaderButton {
         id: backButton
         anchors.left: parent.left
-        anchors.leftMargin: 6
+        anchors.leftMargin: 6 + root.leadingInset
         anchors.verticalCenter: parent.verticalCenter
         icon: "go-previous-symbolic"
         enabled: Folder.canGoBack
@@ -58,38 +77,37 @@ Rectangle {
         height: 34
         radius: Theme.radiusButton
         color: Theme.hoverBg
-        clip: true // a long path must not run under the buttons
-        border.width: root.searchActive && searchField.activeFocus ? 2 : 0
+
+        border.width: (root.searchActive && searchField.activeFocus) || root.editingLocation ? 2 : 0
         border.color: Theme.accentBg
 
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            visible: !root.searchActive
-
-            Repeater {
-                model: Folder.segments.length ? Folder.segments.slice(-4) : ["/"]
-                Row {
-                    id: segment
-                    required property string modelData
-                    required property int index
-                    spacing: 6
-                    Text {
-                        visible: segment.index > 0
-                        text: "/"
-                        color: Theme.dimFg
-                        font.pixelSize: Theme.fontSize
-                    }
-                    Text {
-                        text: segment.modelData
-                        color: Theme.headerbarFg
-                        font.pixelSize: Theme.fontSize
-                        font.bold: segment.index === Math.min(Folder.segments.length, 4) - 1
-                    }
-                }
+        PathBar {
+            id: pathBar
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            visible: !root.searchActive && !root.editingLocation
+        }
+        // A click on the empty part of the bar turns it into a text field, as upstream.
+        TapHandler {
+            enabled: pathBar.visible
+            onTapped: point => {
+                if (!pathBar.holdsNameAt(pathBar.mapFromItem(bar, point.position).x))
+                    root.editLocation()
             }
+        }
+
+        LocationEntry {
+            id: locationEntry
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            visible: root.editingLocation
+            onClosed: {
+                root.editingLocation = false
+                root.locationClosed()
+            }
+            onRejected: location => root.locationRejected(location)
         }
 
         Icon {
@@ -156,7 +174,10 @@ Rectangle {
         }
     }
 
+    // As upstream: no line while the view rests at its top.
     Rectangle {
+        objectName: "headerLine"
+        visible: root.raised
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1

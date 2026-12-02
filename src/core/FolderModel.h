@@ -24,7 +24,9 @@ class FolderModel : public QAbstractListModel
     Q_PROPERTY(bool canGoUp READ canGoUp NOTIFY pathChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY pathChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY pathChanged)
-    Q_PROPERTY(QStringList segments READ segments NOTIFY pathChanged)
+    Q_PROPERTY(QString homePath READ homePath NOTIFY pathChanged)
+    Q_PROPERTY(bool readable READ isReadable NOTIFY pathChanged) // false: the listing is not the folder's content
+    Q_PROPERTY(QVariantList crumbs READ crumbs NOTIFY pathChanged) // of the path bar: {name, path}
 
 public:
     enum Role {
@@ -34,6 +36,7 @@ public:
         ModifiedRole,
         FilePathRole,
         IconNameRole,
+        HiddenRole,    // shown only because hidden files are
         ThumbnailRole, // "<modification time>/<path>" for image files, else empty
     };
 
@@ -44,6 +47,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     QString path() const { return m_path; }
+    QString homePath() const { return m_home; }
     QString filter() const { return m_filter; }
     int sortKey() const { return static_cast<int>(m_sortKey); } // a core::SortKey
     bool sortDescending() const { return m_sortDescending; }
@@ -51,9 +55,12 @@ public:
     bool canGoUp() const;
     bool canGoBack() const { return !m_back.isEmpty(); }
     bool canGoForward() const { return !m_forward.isEmpty(); }
-    QStringList segments() const;
+    bool isReadable() const;
+    QVariantList crumbs() const;
 
     void setPath(const QString &path); // records the previous folder in the history
+    // The folder shown as "Home" in the path bar and meant by "~"; the user's by default.
+    void setHomePath(const QString &path);
     void setFilter(const QString &filter);
     void setSortKey(int key);
     void setSortDescending(bool descending);
@@ -64,6 +71,8 @@ public:
     Q_INVOKABLE bool isDirAt(int row) const;
     Q_INVOKABLE int rowOf(const QString &path) const;
     Q_INVOKABLE void goUp();
+    // Goes to a location as typed by the user. False when nothing exists there.
+    Q_INVOKABLE bool goTo(const QString &location);
 
     // Re-reads the folder now instead of waiting for the file-system watcher,
     // whose notifications can lag by up to a second.
@@ -82,6 +91,7 @@ private:
     void refresh();
 
     QString m_path;
+    QString m_home;
     QStringList m_back;
     QStringList m_forward;
     QString m_filter;

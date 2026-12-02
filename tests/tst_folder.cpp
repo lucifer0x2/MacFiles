@@ -1,5 +1,7 @@
 // The folder listing: sort orders, hidden files and icons per file type.
 #include "core/FolderModel.h"
+#include "core/ItemProperties.h"
+#include "core/Location.h"
 
 #include <QDateTime>
 #include <QTemporaryDir>
@@ -124,6 +126,87 @@ private slots:
         QVERIFY(role("Apple.png", FolderModel::ThumbnailRole).endsWith("/" + m_dir.filePath("Apple.png")));
         QVERIFY(role("file2.txt", FolderModel::ThumbnailRole).isEmpty());
         QVERIFY(role("Attic", FolderModel::ThumbnailRole).isEmpty());
+    }
+
+    void pathBarStartsAtTheInnermostRoot()
+    {
+        const auto names = [](const QVariantList &crumbs) {
+            QStringList result;
+            for (const QVariant &crumb : crumbs)
+                result.append(crumb.toMap().value("name").toString());
+            return result;
+        };
+        const QList<core::PathRoot> roots{{"Home", "/data/me"}, {"Trash", "/data/me/.Trash"}, {"Stick", "/mnt/stick"}};
+        QCOMPARE(names(core::pathCrumbs("/data/me/Music/Live", roots)), (QStringList{"Home", "Music", "Live"}));
+        QCOMPARE(names(core::pathCrumbs("/data/me", roots)), QStringList{"Home"});
+        QCOMPARE(names(core::pathCrumbs("/data/me/.Trash/old", roots)), (QStringList{"Trash", "old"}));
+        QCOMPARE(names(core::pathCrumbs("/mnt/stick/a", roots)), (QStringList{"Stick", "a"}));
+        QCOMPARE(names(core::pathCrumbs("/data/mean", roots)), (QStringList{"File System", "data", "mean"}));
+        QCOMPARE(names(core::pathCrumbs("/", roots)), QStringList{"File System"});
+        const QVariantList crumbs = core::pathCrumbs("/data/me/Music/Live", roots);
+        QCOMPARE(crumbs.at(1).toMap().value("path").toString(), QString("/data/me/Music"));
+        QCOMPARE(core::pathCrumbs("/usr/lib", roots).at(0).toMap().value("path").toString(), QString("/"));
+    }
+
+    void hiddenFilesAreMarked()
+    {
+        m_folder.setPath(m_dir.path());
+        m_folder.setShowHidden(true);
+        const int hidden = m_folder.rowOf(m_folder.path() + "/.secret");
+        const int plain = m_folder.rowOf(m_folder.path() + "/file2.txt");
+        QVERIFY2(hidden >= 0 && plain >= 0, qPrintable(names().join(' ')));
+        QCOMPARE(m_folder.data(m_folder.index(hidden), FolderModel::HiddenRole).toBool(), true);
+        QCOMPARE(m_folder.data(m_folder.index(plain), FolderModel::HiddenRole).toBool(), false);
+        m_folder.setShowHidden(false);
+    }
+
+    void typedLocationsResolveToFolders()
+    {
+        const QString root = QDir(m_dir.path()).absolutePath();
+        QCOMPARE(core::resolveLocation("~", "/", root), root);
+        QCOMPARE(core::resolveLocation(" ~/zoo/ ", "/", root), root + "/zoo");
+        QCOMPARE(core::resolveLocation("zoo", root, "/"), root + "/zoo");
+        QCOMPARE(core::resolveLocation("..", root + "/zoo", "/"), root);
+        QCOMPARE(core::resolveLocation(QUrl::fromLocalFile(root + "/Attic").toString(), "/", "/"), root + "/Attic");
+        QCOMPARE(core::resolveLocation(root + "/file2.txt", "/", "/"), root); // a file: the folder it is in
+        QCOMPARE(core::resolveLocation(root + "/missing", "/", "/"), QString());
+        QCOMPARE(core::resolveLocation("  ", root, root), QString());
+    }
+
+    void propertiesDescribeFilesAndCountFolders()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("box/inner"));
+        const auto put = [&dir](const QString &name, int bytes) {
+            QFile file(dir.filePath(name));
+            if (!file.open(QIODevice::WriteOnly))
+                return false;
+            file.write(QByteArray(bytes, 'x'));
+            return true;
+        };
+        QVERIFY(put("note.txt", 1500) && put("box/a.bin", 1000) && put("box/inner/b.bin", 2000));
+
+        core::ItemProperties properties;
+        properties.setPaths({dir.filePath("note.txt")});
+        QCOMPARE(properties.title(), QString("note.txt"));
+        QVERIFY(properties.kind().contains("plain")); // the type's description, or its name where Qt has none
+        QCOMPARE(properties.size(), QLocale().formattedDataSize(1500));
+        QCOMPARE(properties.location(), QDir(dir.path()).absolutePath());
+        QCOMPARE(properties.access(), QString("Read and write"));
+        QVERIFY(!properties.modified().isEmpty() && properties.contents().isEmpty() && !properties.isBusy());
+
+        properties.setPaths({dir.filePath("box")});
+        QCOMPARE(properties.kind(), QString("Folder"));
+        QVERIFY(properties.isBusy());
+        QTRY_VERIFY(!properties.isBusy());
+        QCOMPARE(properties.contents(), QString("3 items")); // a.bin, inner, b.bin
+        QCOMPARE(properties.size(), QLocale().formattedDataSize(3000));
+
+        properties.setPaths({dir.filePath("box"), dir.filePath("note.txt")});
+        QCOMPARE(properties.title(), QString("2 items"));
+        QVERIFY(properties.kind().isEmpty() && properties.iconName().isEmpty());
+        QTRY_VERIFY(!properties.isBusy());
+        QCOMPARE(properties.size(), QLocale().formattedDataSize(4500));
     }
 };
 

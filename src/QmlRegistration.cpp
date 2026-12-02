@@ -1,12 +1,16 @@
 #include "QmlRegistration.h"
 
 #include "AppController.h"
+#include "Bookmarks.h"
+#include "Devices.h"
 #include "FileClipboard.h"
 #include "IconProvider.h"
 #include "ThumbnailProvider.h"
+#include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
+#include "core/ItemProperties.h"
 #include "theme/ThemeManager.h"
 
 #include <QtQml>
@@ -39,12 +43,18 @@ void registerQmlBackend(const QmlBackend &backend)
     applySort();
     applyHidden();
 
+    qmlRegisterType<core::ItemProperties>("Nautilus.Native", 1, 0, "ItemProperties");
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ThemeManager", backend.themes);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Folder", backend.folder);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "FileOps", backend.operations);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Clipboard", backend.clipboard);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "App", backend.controller);
     qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "ViewSettings", backend.view);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Devices", backend.devices);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Bookmarks", backend.bookmarks);
+    qmlRegisterSingletonInstance("Nautilus.Native", 1, 0, "Trash", backend.trash);
+    // The Trash view shows the result of emptying at once.
+    QObject::connect(backend.trash, &TrashBin::emptied, folder, &core::FolderModel::refreshNow);
 }
 
 void installImageProviders(QQmlEngine *engine)

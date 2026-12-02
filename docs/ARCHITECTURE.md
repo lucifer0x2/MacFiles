@@ -24,6 +24,8 @@ under the title bar while macOS keeps drawing the close, minimize and zoom butto
 `platform::installUnifiedTitleBar` attaches an empty unified `NSToolbar`, which makes the title
 bar tall enough for a header bar, and returns the height that puts the buttons on the header's
 vertical center. The header bars start a system move on drag and zoom on double-click.
+In full screen macOS shows a toolbar in an opaque strip of its own, which would cover the top of
+the content; the toolbar is hidden for that time.
 
 The sidebar header carries the window buttons on the left and Search on the right, with no
 title. The hamburger menu of the GNOME header bar is replaced by the system menu bar
@@ -82,6 +84,62 @@ Image files show a thumbnail: the model gives `<modification time>/<path>` and
 `ThumbnailProvider` (`image://thumbnail/`) decodes the file on a worker thread at the size it
 is shown. The time is part of the URL only so that a changed file is not served from the cache.
 Other file types have no thumbnail yet.
+
+## Path bar
+
+`qml/PathBar.qml` shows `Folder.crumbs` (`core::pathCrumbs`): the folders down to the current
+one, starting at "Home" inside the home folder and at "Computer" (the root) elsewhere. A click on
+a name goes there. A path wider than the bar shortens its names in their middle, from the left,
+down to a minimum width, and scrolls only when that is not enough; the wheel scrolls it sideways.
+A click on the empty part of the bar, or Go > Enter Location (Cmd+L), swaps the names for
+`qml/LocationEntry.qml`. What is typed goes through `core::resolveLocation` (`~`, relative
+paths, file URLs; a file stands for its folder). Names are not completed while typing yet.
+
+The path starts at the innermost known root it lies in: Home, the Trash, a mounted volume, else
+"File System" (the root folder).
+
+## Sidebar
+
+Three groups, in upstream's order: places, disks, bookmarks.
+
+- Places come from `core::standardPlaces`; the Trash (`<home>/.Trash`, the folder Finder shows
+  for the start-up disk) is the last of them. macOS keeps that folder from apps without Full
+  Disk Access; the view then says so and offers to open the privacy settings
+  (`qml/EmptyState.qml`). Finder also shows the trashes of other volumes and of iCloud Drive;
+  this app does not yet.
+- `TrashBin` (app layer) restores and empties. macOS does not tell where a trashed item came
+  from, so it remembers that for what this app trashes (`FileOperations::trashed`), in the
+  settings, and only those items can be restored; a restore is a move and can be undone.
+  Empty Trash is the one action that deletes: it asks first (`qml/EmptyTrashDialog.qml`) and
+  then has Finder do it (`platform::emptyTrashThroughFinder`), so the app holds no deleting
+  code and the result is Finder's own. macOS asks once whether the app may control Finder
+  (`NSAppleEventsUsageDescription` in `packaging/Info.plist.in`). With a home folder other than
+  the logged-in user's, as a test instance has, emptying is refused.
+- Disks are `Devices` (app layer): "File System" for the root folder, then `core::mountedVolumes`
+  (what is mounted under the system's volumes folder), refreshed when that folder changes.
+  `platform::isEjectable` and `platform::ejectVolume` decide on and perform Eject; unmounting
+  runs off the main thread, and the view leaves the volume first.
+- `Bookmarks` (app layer) keeps a list of folders in the settings. Go > Add to Bookmarks (Cmd+D)
+  and the context menu of a folder add one; a right-click on its sidebar row removes it.
+  Folders dropped on the sidebar's empty part are added too (a drop on a row still goes into
+  that row's folder). `qml/SidebarBookmarks.qml` places the rows by hand so that a row can be
+  dragged to another place: it follows the pointer, the others slide aside, and the order is
+  stored (`Bookmarks::move`) once the released row has settled. The sidebar scrolls by wheel
+  only, so a drag there is never a flick.
+
+Hidden files that are shown are drawn at half opacity, as upstream does.
+
+The header bars are also the window's title bar. `qml/components/WindowDragArea.qml` moves and
+zooms the window only where no control lies on top of it, because a pointer handler also sees
+presses over items above its own.
+
+## Properties
+
+`core::ItemProperties` describes one item or several: name, type, size, parent folder, dates,
+what the user may do with it. What folders hold is counted on a worker thread, without
+following symbolic links; a new request or a closed dialog stops a count that is still running.
+`qml/PropertiesDialog.qml` shows it for the selection, or for the current folder when nothing
+is selected (File > Properties, Cmd+I, and both context menus). It is read-only so far.
 
 ## Overlays
 

@@ -3,8 +3,11 @@
 #pragma once
 
 #include "AppController.h"
+#include "Bookmarks.h"
+#include "Devices.h"
 #include "FileClipboard.h"
 #include "QmlRegistration.h"
+#include "TrashBin.h"
 #include "ViewSettings.h"
 #include "core/FileOperations.h"
 #include "core/FolderModel.h"
@@ -18,6 +21,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <functional>
+
 struct UiHarness {
     QTemporaryDir dir;
     core::FolderModel folder;
@@ -25,6 +30,12 @@ struct UiHarness {
     FileClipboard clipboard;
     AppController controller;
     ViewSettings settings; // not saved anywhere
+    QList<core::Volume> volumes; // what the sidebar shows as mounted; call devices.refresh() after a change
+    QStringList ejected;         // volumes the UI asked to eject
+    Devices devices;
+    Bookmarks bookmarks; // not saved anywhere
+    TrashBin trash{&operations, dir.filePath("home")};
+    int trashEmptied = 0; // times the UI emptied the Trash; nothing is deleted
     theme::ThemeManager themes{dir.filePath("themes")};
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
@@ -52,8 +63,14 @@ struct UiHarness {
                 return false;
         }
         operations.setTrashFunction([](const QString &, QString *) { return false; });
-        registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings});
+        // No real disks in the sidebar, and nothing is unmounted.
+        devices.setSources([this] { return volumes; }, [](const QString &) { return true; },
+                           [this](const QString &path, QString *) { ejected.append(path); return true; });
+        trash.setEmptyFunction([this](QString *) { ++trashEmptied; return true; });
+        registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings, &devices, &bookmarks,
+                            &trash});
         installImageProviders(&engine);
+        folder.setHomePath(home());
         folder.setPath(home());
         settings.setGrid(false);
         engine.loadFromModule("Nautilus", "Main");
@@ -68,6 +85,41 @@ struct UiHarness {
     }
 
     QString home() const { return dir.filePath("home"); }
+
+    // The first item under `root` that matches. Delegates are visual
+    // children of their view, not QObject children, so findChild misses them.
+    static QQuickItem *findVisual(QQuickItem *root, const std::function<bool(QQuickItem *)> &matches)
+    {
+        if (matches(root))
+            return root;
+        const QList<QQuickItem *> children = root->childItems();
+        for (QQuickItem *child : children) {
+            if (QQuickItem *found = findVisual(child, matches))
+                return found;
+        }
+        return nullptr;
+    }
+
+    QQuickItem *sidebarRow(const QString &text) const
+    {
+        return findVisual(window->contentItem(), [&text](QQuickItem *item) {
+            return item->objectName() == "sidebarRow" && item->property("text").toString() == text;
+        });
+    }
+
+    // The row exists and has its place below the first row: rows are laid
+    // out a moment after they are created, and sit on the first one until then.
+    bool sidebarRowReady(const QString &text) const
+    {
+        QQuickItem *row = sidebarRow(text);
+        QQuickItem *first = sidebarRow(QStringLiteral("Home"));
+        return row && first && row->mapToScene(QPointF(0, 0)).y() > first->mapToScene(QPointF(0, 0)).y() + 30;
+    }
+
+    static QPoint centerOf(QQuickItem *item)
+    {
+        return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+    }
 
     // Center of a list row, in window coordinates.
     QPoint rowPoint(int row) const

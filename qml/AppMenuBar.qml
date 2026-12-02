@@ -15,6 +15,7 @@ Platform.MenuBar {
 
     signal settingsRequested()
     signal searchRequested()
+    signal locationRequested()
 
     Platform.Menu {
         title: qsTr("File")
@@ -41,6 +42,13 @@ Platform.MenuBar {
             shortcut: "Ctrl+Backspace"
             enabled: !root.blocked && root.actions.count > 0
             onTriggered: root.actions.trash()
+        }
+        Platform.MenuSeparator {}
+        Platform.MenuItem {
+            text: qsTr("Properties")
+            shortcut: "Ctrl+I"
+            enabled: !root.blocked
+            onTriggered: root.actions.showProperties()
         }
         Platform.MenuItem {
             text: qsTr("Settings…")
@@ -222,6 +230,18 @@ Platform.MenuBar {
             shortcut: "Ctrl+Up"
             enabled: Folder.canGoUp
             onTriggered: Folder.goUp()
+        }
+        Platform.MenuSeparator {}
+        Platform.MenuItem {
+            text: Bookmarks.contains(Folder.path) && Bookmarks.list ? qsTr("Remove from Bookmarks") : qsTr("Add to Bookmarks")
+            shortcut: "Ctrl+D"
+            enabled: !root.blocked
+            onTriggered: Bookmarks.contains(Folder.path) ? Bookmarks.remove(Folder.path) : Bookmarks.add(Folder.path)
+        }
+        Platform.MenuItem {
+            text: qsTr("Enter Location…")
+            shortcut: "Ctrl+L"
+            onTriggered: root.locationRequested()
         }
     }
 

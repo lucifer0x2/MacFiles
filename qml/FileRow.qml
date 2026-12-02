@@ -39,6 +39,7 @@ FileItem {
         text: row.name
         color: row.foreground
         font.pixelSize: Theme.fontSize
+        font.weight: Theme.nameWeight
         elide: Text.ElideMiddle
     }
     Text {

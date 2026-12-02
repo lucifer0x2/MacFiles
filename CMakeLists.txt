@@ -16,7 +16,10 @@ add_library(nautilus_core STATIC
     src/core/FolderEntry.h
     src/core/FolderModel.cpp src/core/FolderModel.h
     src/core/FolderSort.cpp src/core/FolderSort.h
-    src/core/Places.cpp src/core/Places.h)
+    src/core/ItemProperties.cpp src/core/ItemProperties.h
+    src/core/Location.cpp src/core/Location.h
+    src/core/Places.cpp src/core/Places.h
+    src/core/Volumes.cpp src/core/Volumes.h)
 target_include_directories(nautilus_core PUBLIC src)
 target_link_libraries(nautilus_core PUBLIC Qt6::Core Qt6::Concurrent)
 
@@ -50,6 +53,9 @@ set_source_files_properties(src/platform/macos/WindowChrome.mm src/platform/maco
 # --- ui: QML module plus the objects it talks to; shared by the app and UI tests
 qt_add_library(nautilus_ui STATIC
     src/AppController.cpp src/AppController.h
+    src/Bookmarks.cpp src/Bookmarks.h
+    src/Devices.cpp src/Devices.h
+    src/TrashBin.cpp src/TrashBin.h
     src/DragImage.cpp src/DragImage.h
     src/FileClipboard.cpp src/FileClipboard.h
     src/IconProvider.cpp src/IconProvider.h
@@ -66,8 +72,12 @@ qt_add_qml_module(nautilus_ui
         qml/Theme.qml
         qml/AppMenuBar.qml
         qml/Sidebar.qml
+        qml/SidebarBookmarks.qml
         qml/ContentHeader.qml
+        qml/PathBar.qml
+        qml/LocationEntry.qml
         qml/FileView.qml
+        qml/EmptyState.qml
         qml/FileItem.qml
         qml/FileRow.qml
         qml/FileCell.qml
@@ -76,16 +86,20 @@ qt_add_qml_module(nautilus_ui
         qml/FileMenus.qml
         qml/NameDialog.qml
         qml/ConflictDialog.qml
+        qml/EmptyTrashDialog.qml
+        qml/PropertiesDialog.qml
         qml/SettingsWindow.qml
         qml/components/Icon.qml
         qml/components/FileThumbnail.qml
         qml/components/HeaderButton.qml
         qml/components/SidebarRow.qml
+        qml/components/SidebarSeparator.qml
         qml/components/ThemeCard.qml
         qml/components/TextButton.qml
         qml/components/DialogCard.qml
         qml/components/Toast.qml
         qml/components/StateLayer.qml
+        qml/components/WindowDragArea.qml
         qml/components/PopoverMenu.qml)
 qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/nautilus-edit-find.svg
@@ -100,6 +114,11 @@ qt_add_resources(nautilus_ui "icons" PREFIX "/icons" BASE assets/icons FILES
     assets/icons/edit-copy-symbolic.svg
     assets/icons/edit-paste-symbolic.svg
     assets/icons/user-trash-symbolic.svg
+    assets/icons/drive-harddisk-symbolic.svg
+    assets/icons/drive-removable-media-symbolic.svg
+    assets/icons/media-eject-symbolic.svg
+    assets/icons/folder-symbolic.svg
+    assets/icons/document-properties-symbolic.svg
     assets/icons/folder-new-symbolic.svg
     assets/icons/document-open-symbolic.svg
     assets/icons/edit-select-all-symbolic.svg
@@ -154,7 +173,8 @@ target_link_libraries(Nautilus PRIVATE nautilus_ui)
 set_target_properties(Nautilus PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Nautilus"
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.example.nautilus-macos"
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/Info.plist.in)
 
 # --- tests ----------------------------------------------------------------------
 enable_testing()
@@ -174,6 +194,10 @@ qt_add_executable(tst_folder tests/tst_folder.cpp)
 target_link_libraries(tst_folder PRIVATE nautilus_core Qt6::Test)
 target_compile_definitions(tst_folder PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME tst_folder COMMAND tst_folder)
+
+qt_add_executable(tst_trash tests/tst_trash.cpp)
+target_link_libraries(tst_trash PRIVATE nautilus_ui Qt6::Test)
+add_test(NAME tst_trash COMMAND tst_trash)
 
 qt_add_executable(tst_views tests/tst_views.cpp)
 target_link_libraries(tst_views PRIVATE nautilus_ui Qt6::Test Qt6::Widgets)

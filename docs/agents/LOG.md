@@ -64,3 +64,79 @@
 - Decision: a test instance takes `NAUTILUS_SETTINGS=<file>`; preferences are per user on macOS, and an instance with only its own `HOME` changed the real ones.
 - Checked in the running app: grid, list, the view options menu, hidden files, sort by size. Not checked there: the View menu of the menu bar and its shortcuts (menu commands sent through accessibility had no effect, for old items too); `tst_views` triggers those items instead. Dark theme not looked at for the new views.
 - Open: thumbnails for PDFs and videos; zoom by pinch or Cmd-scroll; `qml/FileView.qml` is 314 lines.
+
+### Square grid tile, one-line names — 2026-12-02
+
+- Changed: the tile behind a grid cell (hover, selection, drop target) is a square of icon size + 44, centered in the cell; the grid pitch follows it. A name takes one line and is elided in the middle, so the extension stays visible.
+- Result: `tst_views` checks the square, the single line and that the name stays inside the tile. Seen in the running app in Adwaita Light and Adwaita Dark with long names selected.
+
+### Path bar overflow, double click on header buttons — 2026-12-02
+
+- Fixed: a path wider than the bar ran to the bar's right edge and cut the current folder. As upstream, the path stays scrolled to its end inside the bar's padding; all segments are shown, the start is cut off.
+- Fixed: a double click or a drag on a header button also zoomed or moved the window, because pointer handlers see presses over items above theirs. `WindowDragArea` acts only where no control lies on top; both headers use it.
+- Result: `tst_ui` covers both. In the running app a double click on the view toggle left the window frame as it was and one on the empty strip zoomed it; the long path ended on the current folder.
+
+### Path bar: ellipsis first, then scrolling — 2026-12-02
+
+- Decision (user): a path wider than the bar shortens its names with an ellipsis in their middle, from the left, one name down to the minimum before the next gives up room; only when all are at the minimum does the line scroll. The wheel's up and down scroll it sideways; a new path rests at its end.
+- Result: `qml/PathBar.qml` holds the path; `tst_ui` covers the order of shortening, the wheel and the reset. Seen in the running app in Adwaita Dark, with a wheel scroll bringing the start into view.
+
+### Navigation (roadmap group 4): path bar — 2026-12-02
+
+- Changed (user): a shortened path name keeps at least 64 points.
+- Result: path names are buttons; the path starts at "Home" or "Computer"; a click on the empty part of the bar or Go > Enter Location (Cmd+L) opens a text field for a typed location, and a location that does not exist shows a toast. Covered by `tst_folder` and `tst_ui`.
+- Decision: the root is named "File System" (user's word, 2026-12-02; first "Computer").
+- Checked in the running app: typing a location, a click on a name (light), the entry and the toast (dark). Not seen there: hover feedback on names, the Cmd+L shortcut from the keyboard.
+- Open in group 4: completion while typing; see the next entry for the rest.
+
+### Navigation (roadmap group 4): sidebar — 2026-12-02
+
+- Result: hidden files that are shown are dimmed. The sidebar has three groups: places with the Trash, disks (File System and mounted volumes, with Eject), bookmarks (Cmd+D, a folder's context menu; removed from the row's context menu). The path bar starts at the Trash or the volume a folder is in. Covered by `tst_folder` and `tst_ui` (fake volumes and a fake eject).
+- Found: the `QFileInfo` objects of a directory listing do not report dot files as hidden; `FolderModel` works the flag out itself.
+- Found: volumes mounted as not browsable are not listed by Qt, as in Finder.
+- Checked in the running app with a synthetic home and a small disk image made for it: dimming, the groups, a volume appearing on mount, Eject (the mount point was gone afterwards), the Trash (light); dimming and the bookmark menu (dark).
+- Not checked: the real Trash, which macOS may keep from an app without Full Disk Access; adding a bookmark from the menu bar and the context menu in the running app (the tests add through the object).
+- Open in group 4: tabs, multiple windows, Recent, Starred, network, trashes of other volumes, reordering and renaming bookmarks.
+
+### Trash: same as Finder, restore, empty — 2026-12-02
+
+- Found: the app's Trash is Finder's folder, but macOS refuses to list it without Full Disk Access, so the view was empty where Finder showed items. The view now explains this and opens the privacy settings.
+- Decision (user): Empty Trash is allowed although it deletes. It asks first and is carried out by Finder; the app has no deleting code. AGENTS.md records the exception.
+- Result: Restore from Trash for items this app trashed (origins kept in the settings), Empty Trash from the Trash's sidebar menu and the view's background menu, Add to/Remove from Bookmarks in the background menu. Covered by the new `tst_trash` and by `tst_ui` (fake emptying).
+- Checked in the running app (dark, synthetic home): the locked-Trash message with its button, the Empty Trash dialog (cancelled), Cmd+D adding a bookmark.
+- Not checked, on purpose: emptying for real and anything in the user's real Trash, including reading it with Full Disk Access granted and restoring from it. A test instance trashes into the real Trash, so nothing was trashed there either.
+- Open: Finder's consent prompt and the wait while Finder empties block the window; trashes of other volumes and iCloud Drive are not shown; no Put Back for items trashed by other apps.
+
+### Full-screen band, header line, sidebar width, name weight — 2026-12-02
+
+- Fixed (user report): in full screen an opaque strip covered the top of the window. macOS gives the toolbar a strip of its own there, over content drawn under the title bar; the toolbar is now hidden while the window is full screen.
+- Changed (user): no line under the content header; file and folder names use the medium weight (`Theme.nameWeight`); the sidebar's right edge can be dragged from 48 points (icons only) to 50 past the default, and the width is remembered. Narrower than the window buttons, the content header starts after them and the sidebar's Search button and the Eject buttons are hidden.
+- Result: `tst_ui` covers the drag and its limits. Seen in the running app (light): the sidebar at its minimum, the header without its line, the heavier names.
+- Open: the full-screen fix was not seen by an agent (full screen takes over the user's display); the user has to confirm it. Dragging the edge in the running app and the dark theme were not looked at for this change.
+
+### Sidebar: full or icons only — 2026-12-02
+
+- Changed (user): the sidebar has two states. Full: from just wide enough for the window buttons and Search up to 50 past the default. Dragged below that it snaps to icons only, where the window buttons and Search form a strip of their own in the header bar's color and the content header starts after it. This replaces the continuous minimum of the entry above.
+- Result: `tst_ui` covers the snap, the strip and the way back. Seen in the running app: icons only (light), the smallest full width (dark).
+- Open: dragging the edge with the pointer was not done in the running app; full screen still awaits the user's word.
+
+### Header line while scrolled, compact sidebar spacing — 2026-12-02
+
+- Corrected (user): upstream does draw a line under the header, but only while the view is scrolled away from its top. `ContentHeader.raised` follows `FileView.scrolled`.
+- Changed (user): in the icons-only sidebar a line parts the icons from the header strip, and the icons start a little lower.
+- Result: `tst_views` covers the line appearing and going. Seen in the running app (light): the line with the view scrolled, none at the top, the compact sidebar's line and spacing. Dark theme not looked at.
+
+### Header line gap, Properties — 2026-12-02
+
+- Confirmed by the user: the full-screen strip is gone.
+- Fixed (user report): with the icons-only sidebar and the view scrolled, the header line had a gap over the strip of window buttons and Search, and the sidebar's own line sat one point lower. The sidebar's line is level with the header's and runs under the whole strip while the view is scrolled.
+- Fixed, found on the way: dialogs were drawn under the sidebar since it was raised for its compact header, so the scrim left the sidebar undimmed. Dialogs are raised above it.
+- Result (user request): Properties for the selection or the current folder (`core::ItemProperties`, `qml/PropertiesDialog.qml`; Cmd+I, File menu, context menus). Covered by `tst_folder` and `tst_ui`. Seen in the running app: a folder with its content counted (light), a file (dark), the continuous line.
+- Open: Properties is read-only (no permission changes, no volume usage, no rename in place) and a card in the window where upstream opens a window of its own; several dialogs cannot be open at once.
+
+### Properties icon, sidebar weight, bookmark drag and drop — 2026-12-02
+
+- Changed (user): the Properties menu entry has its Adwaita icon; sidebar labels use the same medium weight as file names.
+- Result (user request): folders dropped on the sidebar's empty part become bookmarks, with a "New bookmark" row while they hover; bookmark rows are dragged to reorder, the held row following the pointer and the others sliding aside (user: the first version, which only swapped rows, was too plain). Covered by `tst_ui`.
+- Found: a sidebar row is given its place one frame after it is created; a test that presses at once misses it. This cost a long search for an app bug that was not there.
+- Checked in the running app: a bookmark dragged one place down ended there. Not seen by an agent: the motion itself, and a folder dragged from the view onto the sidebar (a synthetic drag starts the native drag session but its drop is not delivered); the user has to try both.

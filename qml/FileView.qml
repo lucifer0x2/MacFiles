@@ -17,6 +17,7 @@ Rectangle {
     // with one item every (pitchX, pitchY) in content coordinates.
     readonly property bool grid: ViewSettings.grid
     readonly property Flickable flick: grid ? gridView : list
+    readonly property bool scrolled: flick.contentY > 0 // not at its top
     readonly property int columns: grid ? gridView.columns : 1
     readonly property real pitchX: grid ? gridView.cellWidth : list.width
     readonly property real pitchY: grid ? gridView.cellHeight : list.rowHeight + list.spacing
@@ -241,14 +242,16 @@ Rectangle {
         GridView {
             id: gridView
             objectName: "fileGrid"
+            // Icon, one line of name and padding: the side of a cell's square tile, plus the gap.
+            readonly property int pitch: ViewSettings.iconSize + 50
             // As many columns as fit, sharing the width evenly.
-            readonly property int columns: Math.max(1, Math.floor(width / (Math.max(ViewSettings.iconSize, 86) + 24)))
+            readonly property int columns: Math.max(1, Math.floor(width / pitch))
             anchors.fill: parent
             anchors.margins: 6
             visible: root.grid
             clip: true
             cellWidth: Math.floor(width / columns)
-            cellHeight: ViewSettings.iconSize + 78 // icon, three lines of name, padding
+            cellHeight: pitch
             model: root.grid ? Folder : null
             focus: root.grid
             activeFocusOnTab: true
@@ -287,12 +290,10 @@ Rectangle {
             border.color: Theme.accentBg
         }
 
-        Text {
+        EmptyState {
             anchors.centerIn: parent
+            width: Math.min(parent.width - 48, 420)
             visible: root.flick.count === 0
-            text: Folder.filter ? qsTr("No results") : qsTr("Folder is empty")
-            color: Theme.dimFg
-            font.pixelSize: Theme.fontSize + 4
         }
     }
 

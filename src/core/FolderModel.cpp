@@ -1,6 +1,9 @@
 #include "FolderModel.h"
 
 #include "FileIcons.h"
+#include "Location.h"
+#include "Places.h"
+#include "Volumes.h"
 
 #include <QDir>
 #include <QLocale>
@@ -14,7 +17,8 @@ FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
     m_refreshTimer.setInterval(100);
     connect(&m_refreshTimer, &QTimer::timeout, this, &FolderModel::refresh);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_refreshTimer, qOverload<>(&QTimer::start));
-    setPath(QDir::homePath());
+    m_home = QDir::homePath();
+    setPath(m_home);
 }
 
 int FolderModel::rowCount(const QModelIndex &parent) const
@@ -39,6 +43,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return info.absoluteFilePath();
     case ModifiedRole:
         return QLocale().toString(info.lastModified(), QLocale::ShortFormat);
+    case HiddenRole:
+        return entry.hidden;
     case IconNameRole:
         return entry.iconName;
     case ThumbnailRole:
@@ -53,7 +59,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> FolderModel::roleNames() const
 {
     return {{NameRole, "name"}, {IsDirRole, "isDir"}, {SizeRole, "size"}, {ModifiedRole, "modified"},
-            {FilePathRole, "filePath"}, {IconNameRole, "iconName"}, {ThumbnailRole, "thumbnail"}};
+            {FilePathRole, "filePath"}, {IconNameRole, "iconName"}, {HiddenRole, "hidden"}, {ThumbnailRole, "thumbnail"}};
 }
 
 bool FolderModel::canGoUp() const
@@ -61,9 +67,33 @@ bool FolderModel::canGoUp() const
     return !QDir(m_path).isRoot();
 }
 
-QStringList FolderModel::segments() const
+QVariantList FolderModel::crumbs() const
 {
-    return m_path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    QList<PathRoot> roots{{QStringLiteral("Home"), m_home}, {QStringLiteral("Trash"), trashPath(m_home)}};
+    const QList<Volume> volumes = mountedVolumes();
+    for (const Volume &volume : volumes)
+        roots.append({volume.name, volume.path});
+    return pathCrumbs(m_path, roots);
+}
+
+bool FolderModel::isReadable() const
+{
+    return QDir(m_path).isReadable();
+}
+
+void FolderModel::setHomePath(const QString &path)
+{
+    m_home = QDir(path).absolutePath();
+    emit pathChanged();
+}
+
+bool FolderModel::goTo(const QString &location)
+{
+    const QString folder = resolveLocation(location, m_path, m_home);
+    if (folder.isEmpty())
+        return false;
+    setPath(folder);
+    return true;
 }
 
 void FolderModel::setPath(const QString &path)
@@ -218,6 +248,10 @@ void FolderModel::refresh()
             entry.typeName = type.comment();
             entry.image = type.name().startsWith(QLatin1String("image/"));
         }
+        // The listing's own QFileInfo does not report dot files as hidden;
+        // files hidden by a flag need a fresh look at the file.
+        entry.hidden = m_showHidden
+            && (info.fileName().startsWith(QLatin1Char('.')) || QFileInfo(info.absoluteFilePath()).isHidden());
         m_entries.append(entry);
     }
     sortEntries(m_entries, m_sortKey, m_sortDescending);

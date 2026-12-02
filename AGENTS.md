@@ -28,7 +28,7 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - Layers: `src/core` (no UI, no platform headers), `src/theme` (theme files to colors), `src/platform/macos` (Objective-C++, the only place that includes AppKit), `qml` (UI only; talks to C++ through models and controller objects). Dependencies point downward only.
 - Every color, radius and duration in QML comes from the `Theme` singleton. No literal colors in components; a new visual need means a new token in `src/theme/ThemeTokens.cpp`, both built-in themes and `docs/THEMES.md`.
 - Icons are unmodified upstream GNOME files (`assets/icons`); do not redraw or edit them. Take a missing icon from adwaita-icon-theme or Nautilus and record it in `assets/icons/README.md`.
-- File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`).
+- File operations never delete: what they remove or replace goes to the Trash, so undo stays possible. Tests inject a fake Trash (`FileOperations::setTrashFunction`). The one exception (user, 2026-12-02) is Empty Trash: confirmed first, done by Finder (`TrashBin`); never trigger it outside tests, which fake it.
 - File drags use the native session in `src/platform/macos/FileDrag.mm`. Do not go back to `QDrag` or the QML `Drag` type: both block the next drag for seconds and cannot size the image for Retina (see `docs/ARCHITECTURE.md`).
 - Paths from drops or the clipboard go through `core::fs::normalized` before any file operation. A trailing slash once made a drop treat the destination folder itself as a conflict.
 - New overlays (dialogs, menus) must be added to `overlayUp` in `qml/Main.qml`; an item on top does not stop pointer handlers underneath.
@@ -56,11 +56,12 @@ Rules adapted from the FAgent project's `AGENTS.md`; human contributors read `CO
 - When `LOG.md` passes ~300 lines: delete closed entries. If a closed entry records a technology or approach that was tried and dropped, first add one line for it to `docs/REJECTED-APPROACHES.md`.
 - Memory outside the repo (the Claude Code memory folder, `~/.codex/memories`, global CLAUDE.md/AGENTS.md files) stores only pointers or facts needed across sessions; never copy the repo log there.
 
-## Current status — 2026-12-01
+## Current status — 2026-12-02
 
-- Project started: C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS. The product name is provisional ("Nautilus" is upstream's name).
+- C++20 / Qt 6 / QML rewrite of GNOME Nautilus for macOS; the product name is provisional.
 - Done: app shell, themes with user themes, upstream icons, file operations with undo/redo, selection, native drag and drop, themed context menu, grid and list views with zoom, sorting, hidden files, icons per file type and image thumbnails, offscreen UI tests.
-- Next, in order: `docs/ROADMAP.md` group 4 (navigation). Open: drag picture shows only the grabbed item for a multi-selection; no auto-scroll while dragging; thumbnails only for images; `qml/FileView.qml` is past 300 lines.
+- In progress: `docs/ROADMAP.md` group 4 (navigation). Done there: clickable path bar, typed locations, Trash (restore of own items, empty), File System, volumes with eject, bookmarks. Left: tabs, multiple windows, Recent, Starred, network. Group 6: read-only Properties done.
+- Open: drag picture shows only the grabbed item for a multi-selection; no auto-scroll while dragging; thumbnails only for images; no completion in the location entry; `qml/FileView.qml` is past 300 lines.
 - Full-color icons go through `IconProvider` (AppKit); Qt's SVG renderer breaks on masks. New file types get their icon in `src/core/FileIcons.cpp`.
 - On a new request: read this section, the open entries in `docs/agents/LOG.md`, `README.md` and `git status`.
 

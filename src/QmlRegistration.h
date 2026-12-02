@@ -1,6 +1,9 @@
 #pragma once
 
 class AppController;
+class Bookmarks;
+class Devices;
+class TrashBin;
 class FileClipboard;
 class QQmlEngine;
 class ViewSettings;
@@ -21,6 +24,9 @@ struct QmlBackend {
     FileClipboard *clipboard;
     AppController *controller;
     ViewSettings *view;
+    Devices *devices;
+    Bookmarks *bookmarks;
+    TrashBin *trash;
 };
 
 void registerQmlBackend(const QmlBackend &backend);

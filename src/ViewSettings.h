@@ -16,6 +16,8 @@ class ViewSettings : public QObject
     Q_PROPERTY(bool canZoomOut READ canZoomOut NOTIFY zoomChanged)
     Q_PROPERTY(int sortKey READ sortKey NOTIFY sortChanged) // a core::SortKey
     Q_PROPERTY(bool sortDescending READ sortDescending NOTIFY sortChanged)
+    // As dragged by the user, in points; 0 for the default width.
+    Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged)
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
 
 public:
@@ -31,6 +33,8 @@ public:
 
     void setGrid(bool grid);
     void setShowHidden(bool show);
+    int sidebarWidth() const { return m_sidebarWidth; }
+    void setSidebarWidth(int width);
 
     Q_INVOKABLE void zoomIn();
     Q_INVOKABLE void zoomOut();
@@ -45,6 +49,7 @@ signals:
     void zoomChanged();
     void sortChanged();
     void showHiddenChanged();
+    void sidebarWidthChanged();
 
 private:
     int level() const { return m_grid ? m_gridLevel : m_listLevel; }
@@ -58,4 +63,5 @@ private:
     int m_sortKey = 0;
     bool m_sortDescending = false;
     bool m_showHidden = false;
+    int m_sidebarWidth = 0;
 };

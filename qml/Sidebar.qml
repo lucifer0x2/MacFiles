@@ -9,23 +9,45 @@ Rectangle {
 
     property real headerHeight: Theme.headerHeight
     property bool searchActive: false
+    // Icons only. The header is then a strip of its own, in the header bar's
+    // color and as wide as the window buttons and Search need: `headerWidth`,
+    // which may reach past the sidebar's own width.
+    property bool compact: false
+    property real headerWidth: width
+    property bool headerRaised: false // the content header shows its line
     signal searchToggled()
     signal dragStarted()
     signal zoomRequested()
     signal dropped(string directory, var drop)
+    signal ejectRequested(string path)
+    signal bookmarkChosen(string path)
+    signal trashMenuRequested(point scenePosition)
+    signal bookmarkMenuRequested(string path, point scenePosition)
 
-    color: Theme.sidebarBg
+    objectName: "sidebar"
+    color: "transparent"
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.topMargin: root.compact ? root.headerHeight : 0
+        color: Theme.sidebarBg
+    }
 
     Item {
         id: header
-        width: parent.width
+        width: root.compact ? root.headerWidth : parent.width
         height: root.headerHeight
 
-        DragHandler {
-            target: null
-            onActiveChanged: if (active) root.dragStarted()
+        Rectangle {
+            anchors.fill: parent
+            visible: root.compact
+            color: Theme.headerbarBg
         }
-        TapHandler { onDoubleTapped: root.zoomRequested() }
+
+        WindowDragArea {
+            onDragStarted: root.dragStarted()
+            onZoomRequested: root.zoomRequested()
+        }
 
         HeaderButton {
             anchors.right: parent.right
@@ -39,26 +61,110 @@ Rectangle {
         }
     }
 
-    ListView {
+    // Folders dropped on the sidebar's empty part become bookmarks. The rows lie
+    // above this area and take the drops meant for their own folders.
+    DropArea {
+        id: addArea
+        anchors.fill: places
+        keys: ["text/uri-list"]
+        onDropped: drop => root.addBookmarks(drop)
+    }
+
+    function addBookmarks(drop) {
+        const before = Bookmarks.list.length
+        for (const path of App.localPaths(drop.urls))
+            Bookmarks.add(path) // folders only
+        if (Bookmarks.list.length > before)
+            drop.accept(Qt.CopyAction) // nothing is copied or moved
+        else
+            drop.accepted = false
+    }
+
+    // Places, then disks, then the user's bookmarks, as upstream orders them.
+    Flickable {
+        id: places
+        objectName: "sidebarPlaces"
         anchors.top: header.bottom
         anchors.bottom: progress.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 6
-        anchors.topMargin: 0
-        spacing: 2
+        anchors.topMargin: root.compact ? 8 : 0 // clear of the line under the header strip
+        contentHeight: sections.height
+        boundsBehavior: Flickable.StopAtBounds
+        // Scrolls by wheel only: a drag on a row reorders bookmarks.
+        interactive: false
         clip: true
-        model: App.places
 
-        delegate: SidebarRow {
-            required property var modelData
-            width: ListView.view.width
-            icon: modelData.icon
-            text: modelData.name
-            selected: Folder.path === modelData.path
-            onClicked: Folder.path = modelData.path
-            onDropReceived: drop => root.dropped(modelData.path, drop)
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2
+                places.contentY = Math.max(0, Math.min(Math.max(0, places.contentHeight - places.height),
+                                                       places.contentY - delta))
+            }
         }
+
+        Column {
+            id: sections
+            width: places.width
+            spacing: 2
+
+            Repeater {
+                model: App.places
+                SidebarRow {
+                    id: place
+                    required property var modelData
+                    onMenuRequested: position => {
+                        if (modelData.path === Trash.path)
+                            root.trashMenuRequested(place.mapToItem(null, position))
+                    }
+                    width: sections.width
+                    icon: modelData.icon
+                    text: modelData.name
+                    selected: Folder.path === modelData.path
+                    onClicked: Folder.path = modelData.path
+                    onDropReceived: drop => root.dropped(modelData.path, drop)
+                }
+            }
+
+            SidebarSeparator {}
+            Repeater {
+                model: Devices.list
+                SidebarRow {
+                    required property var modelData
+                    width: sections.width
+                    icon: modelData.icon
+                    text: modelData.name
+                    selected: Folder.path === modelData.path
+                    action: modelData.ejectable && !root.compact ? "media-eject-symbolic" : ""
+                    actionName: qsTr("Eject %1").arg(modelData.name)
+                    onClicked: Folder.path = modelData.path
+                    onActionTriggered: root.ejectRequested(modelData.path)
+                    onDropReceived: drop => root.dropped(modelData.path, drop)
+                }
+            }
+
+            SidebarBookmarks {
+                width: sections.width
+                adding: addArea.containsDrag
+                onChosen: path => root.bookmarkChosen(path)
+                onMenuRequested: (path, scenePosition) => root.bookmarkMenuRequested(path, scenePosition)
+                onDropped: (path, drop) => root.dropped(path, drop)
+            }
+        }
+    }
+
+    // In compact mode a line parts the icons from the header strip above them.
+    // While the view is scrolled it runs on under the whole strip, level with
+    // the content header's own line, which the strip covers there.
+    Rectangle {
+        objectName: "sidebarHeaderLine"
+        visible: root.compact
+        y: root.headerHeight - 1
+        width: root.headerRaised ? root.headerWidth : parent.width
+        height: 1
+        color: Theme.border
     }
 
     // Running file operation.
@@ -98,8 +204,10 @@ Rectangle {
 
     Rectangle {
         anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: root.compact ? root.headerHeight : 0
+        anchors.bottom: parent.bottom
         width: 1
-        height: parent.height
         color: Theme.border
     }
 }

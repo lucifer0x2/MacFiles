@@ -19,6 +19,19 @@ class ViewsTest : public QObject
         return m_grid->mapToScene(QPointF((index % columns + 0.5) * width, (index / columns + 0.5) * height)).toPoint();
     }
 
+    // Delegates are visual children of the view, not QObject children.
+    static QQuickItem *findItem(QQuickItem *item, const std::function<bool(QQuickItem *)> &matches)
+    {
+        if (matches(item))
+            return item;
+        const QList<QQuickItem *> children = item->childItems();
+        for (QQuickItem *child : children) {
+            if (QQuickItem *found = findItem(child, matches))
+                return found;
+        }
+        return nullptr;
+    }
+
     void write(const QString &name, int bytes)
     {
         QFile file(ui.dir.filePath("home/" + name));
@@ -125,6 +138,43 @@ private slots:
         QCOMPARE(ui.settings.iconSize(), 32); // the list keeps its own level
     }
 
+    // The tile behind a cell is square, and a name takes one line: a long one
+    // loses its middle, not its extension.
+    void gridCellsAreSquareWithOneLineOfName()
+    {
+        ui.settings.setGrid(true);
+        ui.settings.zoomOut();
+        ui.settings.zoomOut();
+        QQuickItem *name = nullptr;
+        const auto longName = [&] { return name = findItem(ui.view, [](QQuickItem *item) {
+            return item->objectName() == "cellName" && item->property("text").toString().endsWith(".png"); }); };
+        QTRY_VERIFY(longName());
+        QCOMPARE(name->property("lineCount").toInt(), 1);
+        QVERIFY(name->property("truncated").toBool());
+        QCOMPARE(name->property("elide").toInt(), 2); // Text.ElideMiddle
+
+        QQuickItem *tile = findItem(name->parentItem(), [](QQuickItem *item) { return item->objectName() == "cellTile"; });
+        QVERIFY(tile);
+        QCOMPARE(tile->width(), tile->height());
+        // The name stays inside the tile.
+        QVERIFY(name->y() + name->height() <= tile->y() + tile->height());
+        QVERIFY(name->x() >= tile->x() && name->x() + name->width() <= tile->x() + tile->width());
+    }
+
+    // The header shows its bottom line only while the view is scrolled.
+    void headerLineShowsWhileScrolled()
+    {
+        QQuickItem *line = ui.window->findChild<QQuickItem *>("headerLine");
+        QVERIFY(line && !line->isVisible());
+        ui.settings.setGrid(true);
+        ui.settings.zoomIn();
+        ui.settings.zoomIn(); // the six items no longer fit the window
+        // The grid lays its larger cells out first; scrolling has no room before that.
+        QTRY_VERIFY(QMetaObject::invokeMethod(ui.view, "scrollBy", Q_ARG(QVariant, 80)) && line->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(ui.view, "scrollBy", Q_ARG(QVariant, -10000))); // back to the top
+        QTRY_VERIFY(!line->isVisible());
+    }
+
     // The View menu of the system menu bar.
     void menuBarItemsDriveTheView()
     {
@@ -156,19 +206,9 @@ private slots:
     // The picture's name holds characters that mean something in a URL.
     void imageFilesShowAThumbnail()
     {
-        // Delegates are visual children of the view, not QObject children.
-        const std::function<QQuickItem *(QQuickItem *)> find = [&find](QQuickItem *item) -> QQuickItem * {
-            if (item->property("source").toString().startsWith("image://thumbnail/")
-                && item->property("status").toInt() == 1) // Image.Ready
-                return item;
-            const QList<QQuickItem *> children = item->childItems();
-            for (QQuickItem *child : children) {
-                if (QQuickItem *found = find(child))
-                    return found;
-            }
-            return nullptr;
-        };
-        const auto loaded = [&] { return find(ui.view); };
+        const auto loaded = [&] { return findItem(ui.view, [](QQuickItem *item) {
+            return item->property("source").toString().startsWith("image://thumbnail/")
+                && item->property("status").toInt() == 1; }); }; // Image.Ready
         QTRY_VERIFY(loaded());
         // Decoded at the size it is shown, not at the file's 400 x 200.
         QVERIFY(loaded()->property("implicitWidth").toReal() <= 64);

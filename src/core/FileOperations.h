@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <functional>
+#include <utility>
 
 namespace core {
 
@@ -63,6 +64,9 @@ public:
     Q_INVOKABLE void copy(const QStringList &sources, const QString &directory, int policy);
     Q_INVOKABLE void move(const QStringList &sources, const QString &directory, int policy);
     Q_INVOKABLE void trash(const QStringList &paths);
+    // Moves each `from` to exactly `to`, e.g. out of the Trash to where an
+    // item came from. Undoable like any move.
+    void relocate(const QList<std::pair<QString, QString>> &moves, const QString &label, const QString &message);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 
@@ -72,6 +76,8 @@ signals:
     // `message` says what was done; `undoable` says whether Undo can revert it.
     void finished(const QString &message, bool undoable);
     void failed(const QString &message);
+    // Items went to the Trash: where each was, and where it is now.
+    void trashed(const QStringList &originals, const QStringList &pathsInTrash);
 
 private:
     struct Step {
@@ -86,6 +92,7 @@ private:
     };
     struct Outcome {
         QList<Step> done;
+        QList<Step> trashed; // from: where it was, to: where it is in the Trash
         QStringList errors;
     };
     enum class Stack { Undo, Redo };

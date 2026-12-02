@@ -26,6 +26,17 @@ ViewSettings::ViewSettings(QSettings *settings, QObject *parent) : QObject(paren
     m_sortKey = qBound(0, m_settings->value("view/sortKey", 0).toInt(), kLastSortKey);
     m_sortDescending = m_settings->value("view/sortDescending", false).toBool();
     m_showHidden = m_settings->value("view/showHidden", false).toBool();
+    m_sidebarWidth = qMax(0, m_settings->value("view/sidebarWidth", 0).toInt());
+}
+
+void ViewSettings::setSidebarWidth(int width)
+{
+    width = qMax(0, width);
+    if (width == m_sidebarWidth)
+        return;
+    m_sidebarWidth = width;
+    save("view/sidebarWidth", width);
+    emit sidebarWidthChanged();
 }
 
 int ViewSettings::iconSize() const

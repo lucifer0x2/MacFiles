@@ -27,6 +27,8 @@ public:
 
     // Returns the header bar height that centers the native window buttons.
     Q_INVOKABLE double setupMainWindow(QWindow *window);
+    // Room the native window buttons take at the window's left edge.
+    Q_INVOKABLE double windowButtonsWidth(QWindow *window);
     Q_INVOKABLE void zoom(QWindow *window);
     Q_INVOKABLE void openExternally(const QString &path); // with the default app
     Q_INVOKABLE void revealInFinder(const QStringList &paths);

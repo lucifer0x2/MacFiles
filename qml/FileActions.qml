@@ -13,6 +13,7 @@ QtObject {
 
     signal renameRequested(string path)
     signal newFolderRequested()
+    signal propertiesRequested(var paths)
     signal conflictsFound(var names, var sources, bool isMove, string directory)
 
     // Paths to select once the folder listing catches up with a change.
@@ -126,6 +127,10 @@ QtObject {
     // The selection, or the current folder when nothing is selected.
     function copyLocation() {
         App.copyText(count > 0 ? selectedPaths.join("\n") : Folder.path)
+    }
+
+    function showProperties() {
+        propertiesRequested(count > 0 ? selectedPaths : [Folder.path])
     }
 
     function showInFinder() {

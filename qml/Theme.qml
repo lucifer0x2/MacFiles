@@ -22,6 +22,7 @@ QtObject {
     readonly property int headerHeight: 47
     readonly property int sidebarWidth: 240
     readonly property int fontSize: 13
+    readonly property int nameWeight: Font.Medium // of file and folder names, in the views and the sidebar
     property color windowBg: colors.window_bg
     property color windowFg: colors.window_fg
     property color viewBg: colors.view_bg

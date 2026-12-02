@@ -45,13 +45,18 @@ void AppController::setDragging(bool dragging)
 
 QVariantList AppController::places() const
 {
-    return core::standardPlaces();
+    return core::standardPlaces(QDir::homePath());
 }
 
 double AppController::setupMainWindow(QWindow *window)
 {
     platform::prepareFileDrags();
     return platform::installUnifiedTitleBar(window);
+}
+
+double AppController::windowButtonsWidth(QWindow *window)
+{
+    return platform::windowButtonsWidth(window);
 }
 
 void AppController::zoom(QWindow *window)

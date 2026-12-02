@@ -21,18 +21,44 @@ Window {
     property real nativeHeaderHeight: 0
     readonly property real headerHeight: Math.max(Theme.headerHeight, nativeHeaderHeight)
 
+    // The sidebar is either full, from just wide enough for the window buttons
+    // and Search up to a little past its default width, or compact: icons only.
+    // Dragged below the smallest full width it snaps to compact.
+    readonly property int sidebarCompactWidth: 48
+    readonly property int sidebarMinimum: Math.round((windowButtonsWidth || 78) + 46)
+    readonly property int sidebarMaximum: Theme.sidebarWidth + 50
+    readonly property bool sidebarCompact: ViewSettings.sidebarWidth > 0 && ViewSettings.sidebarWidth <= sidebarCompactWidth
+    readonly property int sidebarWidth: sidebarCompact ? sidebarCompactWidth
+        : Math.max(sidebarMinimum, Math.min(sidebarMaximum, ViewSettings.sidebarWidth || Theme.sidebarWidth))
+    // In compact mode the window buttons and Search form a strip over the header's start.
+    readonly property real compactHeaderWidth: Math.max(sidebarCompactWidth,
+        (visibility === Window.FullScreen ? 0 : windowButtonsWidth || 78) + 46)
+
+    function resizeSidebar(target) {
+        ViewSettings.sidebarWidth = target < (sidebarMinimum + sidebarCompactWidth) / 2
+            ? sidebarCompactWidth : Math.max(sidebarMinimum, Math.min(sidebarMaximum, target))
+    }
+
+    // Not there in full screen, where macOS hides the buttons.
+    property real windowButtonsWidth: 0
+
     // A dialog or menu is up (or still fading out). Pointer handlers of items
     // underneath would otherwise still see presses through the overlay, so the
     // views are switched off for that time.
-    readonly property bool overlayUp: nameDialog.visible || conflictDialog.visible || contextMenu.visible
+    readonly property bool overlayUp: nameDialog.visible || conflictDialog.visible || emptyTrashDialog.visible
+                                      || propertiesDialog.visible || contextMenu.visible
 
-    Component.onCompleted: nativeHeaderHeight = App.setupMainWindow(window)
+    Component.onCompleted: {
+        nativeHeaderHeight = App.setupMainWindow(window)
+        windowButtonsWidth = App.windowButtonsWidth(window)
+    }
 
     FileActions {
         id: fileActions
         objectName: "fileActions"
         onRenameRequested: path => nameDialog.openForRename(path)
         onNewFolderRequested: nameDialog.openForNewFolder()
+        onPropertiesRequested: paths => propertiesDialog.show(paths)
         onConflictsFound: (names, sources, isMove, directory) => {
             conflictDialog.names = names
             conflictDialog.sources = sources
@@ -44,9 +70,11 @@ Window {
 
     AppMenuBar {
         actions: fileActions
-        blocked: nameDialog.open || conflictDialog.open || contextMenu.open || window.activeFocusItem instanceof TextInput
+        blocked: nameDialog.open || conflictDialog.open || emptyTrashDialog.open || propertiesDialog.open
+                 || contextMenu.open || window.activeFocusItem instanceof TextInput
         onSettingsRequested: { settings.show(); settings.raise(); settings.requestActivate() }
         onSearchRequested: window.searchActive = !window.searchActive
+        onLocationRequested: if (!window.overlayUp) header.editLocation()
     }
 
     Item {
@@ -56,12 +84,34 @@ Window {
         Sidebar {
             id: sidebar
             enabled: !window.overlayUp
-            width: Theme.sidebarWidth
+            z: 1 // its compact header lies over the start of the content header
+            width: window.sidebarWidth
+            compact: window.sidebarCompact
+            headerWidth: window.compactHeaderWidth
+            headerRaised: fileList.scrolled
             height: parent.height
             headerHeight: window.headerHeight
             searchActive: window.searchActive
             onSearchToggled: window.searchActive = !window.searchActive
             onDropped: (directory, drop) => fileList.handleDrop(drop, directory)
+            onEjectRequested: path => {
+                // Leave the volume first: a folder in use keeps it mounted.
+                if (Folder.path === path || Folder.path.startsWith(path + "/"))
+                    Folder.path = Folder.homePath
+                Devices.eject(path)
+            }
+            onBookmarkChosen: path => {
+                if (!Folder.goTo(path))
+                    toast.show(qsTr("There is no folder at “%1”").arg(path), "")
+            }
+            onTrashMenuRequested: scenePosition => {
+                const position = content.mapFromItem(null, scenePosition)
+                fileMenus.openForTrash(position.x, position.y)
+            }
+            onBookmarkMenuRequested: (path, scenePosition) => {
+                const position = content.mapFromItem(null, scenePosition)
+                fileMenus.openForBookmark(path, position.x, position.y)
+            }
             onDragStarted: window.startSystemMove()
             onZoomRequested: App.zoom(window)
         }
@@ -72,11 +122,35 @@ Window {
             anchors.left: sidebar.right
             anchors.right: parent.right
             height: window.headerHeight
+            raised: fileList.scrolled
+            leadingInset: window.sidebarCompact ? window.compactHeaderWidth - sidebar.width : 0
             searchActive: window.searchActive
             onSearchClosed: window.searchActive = false
+            onLocationClosed: fileList.takeFocus()
+            onLocationRejected: location => toast.show(qsTr("There is no folder at “%1”").arg(location), "")
             onViewMenuRequested: (x, y) => fileMenus.openForView(x, y)
             onDragStarted: window.startSystemMove()
             onZoomRequested: App.zoom(window)
+        }
+
+        // The sidebar's right edge, below the header: drag it to resize the sidebar.
+        Item {
+            objectName: "sidebarResizer"
+            z: 2
+            x: sidebar.width - width
+            anchors.top: header.bottom
+            anchors.bottom: parent.bottom
+            width: 6
+            enabled: !window.overlayUp
+
+            HoverHandler { cursorShape: Qt.SplitHCursor }
+            DragHandler {
+                property int startWidth: 0
+                target: null
+                yAxis.enabled: false
+                onActiveChanged: if (active) startWidth = window.sidebarWidth
+                onTranslationChanged: if (active) window.resizeSidebar(startWidth + translation.x)
+            }
         }
 
         FileView {
@@ -103,6 +177,7 @@ Window {
         id: fileMenus
         actions: fileActions
         popover: contextMenu
+        onEmptyTrashRequested: emptyTrashDialog.open = true
     }
 
     Toast {
@@ -115,6 +190,12 @@ Window {
         target: FileOps
         function onFinished(message, undoable) { toast.show(message, undoable ? qsTr("Undo") : "") }
         function onFailed(message) { toast.show(message, "") }
+    }
+
+    Connections {
+        target: Devices
+        function onEjected(name) { toast.show(qsTr("“%1” can be removed").arg(name), "") }
+        function onEjectFailed(name, message) { toast.show(qsTr("“%1” was not ejected: %2").arg(name).arg(message), "") }
     }
 
     NameDialog {
@@ -134,6 +215,27 @@ Window {
         property string directory
         onResolved: policy => fileActions.run(sources, isMove, directory, policy)
         onOpenChanged: if (!open) fileList.takeFocus()
+    }
+
+    PropertiesDialog {
+        id: propertiesDialog
+        objectName: "propertiesDialog"
+        parent: content
+        onOpenChanged: if (!open) fileList.takeFocus()
+    }
+
+    EmptyTrashDialog {
+        id: emptyTrashDialog
+        objectName: "emptyTrashDialog"
+        parent: content
+        onConfirmed: Trash.empty()
+        onOpenChanged: if (!open) fileList.takeFocus()
+    }
+
+    Connections {
+        target: Trash
+        function onEmptied() { toast.show(qsTr("Trash emptied"), "") }
+        function onEmptyFailed(message) { toast.show(qsTr("The Trash was not emptied: %1").arg(message), "") }
     }
 
     SettingsWindow {

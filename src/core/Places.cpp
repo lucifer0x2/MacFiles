@@ -5,7 +5,12 @@
 
 namespace core {
 
-QVariantList standardPlaces()
+QString trashPath(const QString &home)
+{
+    return QDir::cleanPath(home + QStringLiteral("/.Trash"));
+}
+
+QVariantList standardPlaces(const QString &home)
 {
     struct Place {
         const char *name;
@@ -28,6 +33,11 @@ QVariantList standardPlaces()
         list.append(QVariantMap{{QStringLiteral("name"), QString::fromLatin1(place.name)},
                                 {QStringLiteral("icon"), QString::fromLatin1(place.icon)},
                                 {QStringLiteral("path"), path}});
+    }
+    if (QDir(trashPath(home)).exists()) {
+        list.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Trash")},
+                                {QStringLiteral("icon"), QStringLiteral("user-trash-symbolic")},
+                                {QStringLiteral("path"), trashPath(home)}});
     }
     return list;
 }

@@ -35,11 +35,29 @@ double installUnifiedTitleBar(QWindow *window)
     native.titlebarAppearsTransparent = YES;
     [native layoutIfNeeded];
 
+    // In full screen the toolbar gets a strip of its own, opaque, over the top
+    // of the content that is drawn under the title bar. Hide it for that time.
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:NSWindowWillEnterFullScreenNotification object:native queue:nil
+                    usingBlock:^(NSNotification *note) { ((NSWindow *)note.object).toolbar.visible = NO; }];
+    [center addObserverForName:NSWindowDidExitFullScreenNotification object:native queue:nil
+                    usingBlock:^(NSNotification *note) { ((NSWindow *)note.object).toolbar.visible = YES; }];
+
     NSButton *close = [native standardWindowButton:NSWindowCloseButton];
     if (!close)
         return 0;
     const NSRect inWindow = [close convertRect:close.bounds toView:nil];
     return 2.0 * (native.frame.size.height - NSMidY(inWindow));
+}
+
+double windowButtonsWidth(QWindow *window)
+{
+    NSButton *zoom = [nativeWindow(window) standardWindowButton:NSWindowZoomButton];
+    if (!zoom)
+        return 0;
+    const NSRect close = [[zoom.window standardWindowButton:NSWindowCloseButton] convertRect:zoom.bounds toView:nil];
+    // The same space after the last button as before the first.
+    return NSMaxX([zoom convertRect:zoom.bounds toView:nil]) + NSMinX(close);
 }
 
 void zoomWindow(QWindow *window)
