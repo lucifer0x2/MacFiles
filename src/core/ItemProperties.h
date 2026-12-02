@@ -68,14 +68,14 @@ signals:
     void changed();
 
 private:
-    void count(const QStringList &folders);
+    void count(const QStringList &folders, const QStringList &packages);
 
     QStringList m_paths;
     QString m_title, m_iconName, m_thumbnail, m_kind, m_location, m_modified, m_created, m_accessed, m_access;
     qint64 m_bytes = 0;  // of the files named directly, plus what was counted in folders
     qint64 m_inside = 0; // items found inside folders
     QSize m_imageSize; // of one image file; invalid otherwise
-    bool m_hasFolders = false;
+    bool m_hasFolders = false; // folders other than packages are selected: Contents counts their items
     bool m_package = false; // one item, an application or alike: its content is not counted as items
     bool m_busy = false;
     // The running count watches its own flag; a newer request raises it.

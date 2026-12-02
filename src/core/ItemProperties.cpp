@@ -75,10 +75,11 @@ void ItemProperties::setPaths(const QStringList &paths)
 
     static const QMimeDatabase types;
     QStringList folders;
+    QStringList packages; // walked for their size, but each is one item, as in Finder
     for (const QString &path : paths) {
         const QFileInfo info(path);
         if (info.isDir() && !info.isSymLink())
-            folders.append(path);
+            (packageKindOf(info).package ? packages : folders).append(path);
         else
             m_bytes += fs::ownSize(info); // a link counts as itself, not its target
     }
@@ -113,29 +114,34 @@ void ItemProperties::setPaths(const QStringList &paths)
     if (!paths.isEmpty())
         m_location = QFileInfo(paths.first()).absolutePath();
 
-    if (m_hasFolders)
-        count(folders);
+    if (!folders.isEmpty() || !packages.isEmpty())
+        count(folders, packages);
     emit changed();
 }
 
-// Adds up what the folders hold, off the main thread. Symbolic links are
-// counted as items, not followed.
-void ItemProperties::count(const QStringList &folders)
+// Adds up what the folders and packages hold, off the main thread; only the
+// folders' items are counted. Symbolic links are counted as items, not followed.
+void ItemProperties::count(const QStringList &folders, const QStringList &packages)
 {
     m_busy = true;
     m_cancel = std::make_shared<std::atomic<bool>>(false);
-    (void)QtConcurrent::run([self = QPointer<ItemProperties>(this), folders, cancel = m_cancel] {
+    (void)QtConcurrent::run([self = QPointer<ItemProperties>(this), folders, packages, cancel = m_cancel] {
         qint64 bytes = 0, items = 0;
-        for (const QString &folder : folders) {
-            QDirIterator walk(folder, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                              QDirIterator::Subdirectories);
-            while (walk.hasNext() && !*cancel) {
-                const QFileInfo info = walk.nextFileInfo();
-                ++items;
+        const auto walk = [&](const QString &root, bool countItems) {
+            QDirIterator entries(root, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                                 QDirIterator::Subdirectories);
+            while (entries.hasNext() && !*cancel) {
+                const QFileInfo info = entries.nextFileInfo();
+                if (countItems)
+                    ++items;
                 if (!info.isDir() || info.isSymLink())
                     bytes += fs::ownSize(info);
             }
-        }
+        };
+        for (const QString &folder : folders)
+            walk(folder, true);
+        for (const QString &package : packages)
+            walk(package, false);
         QMetaObject::invokeMethod(qApp, [self, cancel, bytes, items] {
             if (!self || *cancel)
                 return;

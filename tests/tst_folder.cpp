@@ -356,6 +356,21 @@ private slots:
         QTRY_VERIFY(!properties.isBusy());
         QVERIFY(properties.contents().isEmpty()); // one item, as in Finder
 
+        // Selected with a folder, a package adds its size but none of its items.
+        const auto fill = [&dir](const char *name, int bytes) {
+            QFile file(dir.filePath(name));
+            return file.open(QIODevice::WriteOnly) && file.write(QByteArray(bytes, 'x')) == bytes;
+        };
+        QVERIFY(fill("Tool.app/Contents/Info.plist", 700) && fill("notes.d/note.txt", 300));
+        properties.setPaths({dir.filePath("Tool.app"), dir.filePath("notes.d")});
+        QTRY_VERIFY(!properties.isBusy());
+        QCOMPARE(properties.contents(), QString("1 item")); // note.txt
+        QCOMPARE(properties.size(), QLocale().formattedDataSize(1000));
+        properties.setPaths({dir.filePath("Tool.app"), dir.filePath("middle.txt")});
+        QTRY_VERIFY(!properties.isBusy());
+        QVERIFY(properties.contents().isEmpty()); // no folder selected
+        QCOMPARE(properties.size(), QLocale().formattedDataSize(700));
+
         // Without the platform, well-known extensions still count.
         core::setPackageKindFunction({});
         QVERIFY(core::isPackage(QFileInfo(dir.filePath("Tool.app"))));
