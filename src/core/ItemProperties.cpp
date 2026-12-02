@@ -2,6 +2,7 @@
 
 #include "FileIcons.h"
 #include "FileSystem.h"
+#include "Packages.h"
 
 #include <QCoreApplication>
 #include <QDirIterator>
@@ -70,7 +71,7 @@ void ItemProperties::setPaths(const QStringList &paths)
     m_title = m_iconName = m_thumbnail = m_kind = m_location = m_modified = m_created = m_accessed = m_access = QString();
     m_bytes = m_inside = 0;
     m_imageSize = QSize();
-    m_busy = m_hasFolders = false;
+    m_busy = m_hasFolders = m_package = false;
 
     static const QMimeDatabase types;
     QStringList folders;
@@ -95,6 +96,13 @@ void ItemProperties::setPaths(const QStringList &paths)
                 m_imageSize = imageSizeFunction()(info.absoluteFilePath());
         }
         m_kind = folder ? QStringLiteral("Folder") : type.comment();
+        if (const PackageKind package = packageKindOf(info); package.package) {
+            // Shown as one item, with the picture the platform gives it.
+            m_package = true;
+            m_kind = package.description;
+            m_iconName = packageIconName(info);
+            m_thumbnail = QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/') + info.absoluteFilePath();
+        }
         m_modified = date(info.lastModified());
         m_created = date(info.birthTime());
         m_accessed = date(info.lastRead());
@@ -158,7 +166,7 @@ QString ItemProperties::imageHeight() const
 
 QString ItemProperties::contents() const
 {
-    if (!m_hasFolders || m_busy)
+    if (!m_hasFolders || m_busy || m_package) // a package is one item, as in Finder
         return {};
     return m_inside == 1 ? QStringLiteral("1 item") : QStringLiteral("%1 items").arg(m_inside);
 }

@@ -39,6 +39,7 @@ struct UiHarness {
     Bookmarks bookmarks; // not saved anywhere
     TrashBin trash{&operations, tempPath("home")};
     int trashEmptied = 0; // times the UI emptied the Trash; nothing is deleted
+    QStringList opened;   // what the UI opened with its default app; nothing is launched
     theme::ThemeManager themes{tempPath("themes")};
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
@@ -72,6 +73,7 @@ struct UiHarness {
         devices.setSources([this] { return volumes; }, [](const QString &) { return true; },
                            [this](const QString &path, QString *) { ejected.append(path); return true; });
         trash.setEmptyFunction([this](QString *) { ++trashEmptied; return true; });
+        controller.setOpenFunction([this](const QString &path) { opened.append(path); });
         registerQmlBackend({&themes, &folder, &operations, &clipboard, &controller, &settings, &devices, &bookmarks,
                             &trash});
         installImageProviders(&engine);

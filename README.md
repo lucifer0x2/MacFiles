@@ -33,6 +33,8 @@ shortcuts and scrolling.
 - **Search**: recursive search from the current folder, ranked like upstream, accent-insensitive,
   with type and date filters. Walking is done by [fd](https://github.com/sharkdp/fd).
 - **Properties**: type, size, folder contents, dates, access, and the pixel size of images.
+- **macOS packages**: applications and other bundles show their own icon, open with a
+  double-click, and offer Show Package Contents in the context menu.
 - **Themes**: light and dark Adwaita themes, Automatic follows macOS, and your own themes as
   small JSON files ([docs/THEMES.md](docs/THEMES.md)).
 

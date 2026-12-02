@@ -1,6 +1,7 @@
 #include "FolderModel.h"
 
 #include "Location.h"
+#include "Packages.h"
 #include "Places.h"
 #include "SearchMatcher.h"
 #include "Volumes.h"
@@ -50,8 +51,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     switch (role) {
     case NameRole:
         return info.fileName();
-    case IsDirRole:
-        return info.isDir();
+    case IsDirRole: // what opens as a folder: a package opens with its app
+        return info.isDir() && !entry.package;
     case SizeRole:
         return info.isDir() ? QString() : QLocale().formattedDataSize(info.size());
     case FilePathRole:
@@ -63,7 +64,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     case IconNameRole:
         return entry.iconName;
     case ThumbnailRole:
-        return entry.image ? QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/')
+        return entry.image || entry.package ? QString::number(info.lastModified().toMSecsSinceEpoch()) + QLatin1Char('/')
                                  + info.absoluteFilePath()
                            : QString();
     case LocationRole: {
@@ -255,7 +256,7 @@ void FolderModel::setShowHidden(bool show)
 
 void FolderModel::open(int row)
 {
-    if (row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir())
+    if (row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir() && !m_entries.at(row).package)
         setPath(m_entries.at(row).info.absoluteFilePath());
 }
 
@@ -266,7 +267,12 @@ QString FolderModel::pathAt(int row) const
 
 bool FolderModel::isDirAt(int row) const
 {
-    return row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir();
+    return row >= 0 && row < m_entries.size() && m_entries.at(row).info.isDir() && !m_entries.at(row).package;
+}
+
+bool FolderModel::isPackageAt(int row) const
+{
+    return row >= 0 && row < m_entries.size() && m_entries.at(row).package;
 }
 
 int FolderModel::rowOf(const QString &path) const
@@ -331,7 +337,7 @@ void FolderModel::search()
         const QString path = info.absoluteFilePath();
         if (auto hit = matcher.hit(path, 0))
             hits.append(std::move(*hit));
-        if (info.isDir() && !info.isSymLink() && !SearchEngine::isPackage(info)
+        if (info.isDir() && !info.isSymLink() && !isPackage(info)
             && (m_showHidden || !QFileInfo(path).isHidden()))
             m_searchFolders.append(path);
     }

@@ -40,13 +40,13 @@ class FolderModel : public QAbstractListModel
 public:
     enum Role {
         NameRole = Qt::UserRole + 1,
-        IsDirRole,
+        IsDirRole,     // a folder that opens as one; false for packages (applications and alike)
         SizeRole,
         ModifiedRole,
         FilePathRole,
         IconNameRole,
         HiddenRole,    // shown only because hidden files are
-        ThumbnailRole, // "<modification time>/<path>" for image files, else empty
+        ThumbnailRole, // "<modification time>/<path>" for image files and packages, else empty
         LocationRole,  // of a search hit: its folder relative to the searched one, with a trailing "/"; empty for the folder's own items
     };
 
@@ -88,9 +88,10 @@ public:
     void setSortDescending(bool descending);
     void setShowHidden(bool show);
 
-    Q_INVOKABLE void open(int row); // enters the folder at `row`; files are ignored for now
+    Q_INVOKABLE void open(int row); // enters the folder at `row`; files and packages are ignored
     Q_INVOKABLE QString pathAt(int row) const;
-    Q_INVOKABLE bool isDirAt(int row) const;
+    Q_INVOKABLE bool isDirAt(int row) const; // as IsDirRole: false for packages
+    Q_INVOKABLE bool isPackageAt(int row) const;
     Q_INVOKABLE int rowOf(const QString &path) const;
     Q_INVOKABLE void goUp();
     // Goes to a location as typed by the user. False when nothing exists there.

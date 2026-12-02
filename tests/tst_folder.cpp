@@ -4,10 +4,12 @@
 #include "core/FolderModel.h"
 #include "core/ItemProperties.h"
 #include "core/Location.h"
+#include "core/Packages.h"
 #include "core/Places.h"
 
 #include <QDateTime>
 #include <QMimeDatabase>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -295,6 +297,71 @@ private slots:
         QVERIFY(properties.kind().isEmpty() && properties.iconName().isEmpty());
         QTRY_VERIFY(!properties.isBusy());
         QCOMPARE(properties.size(), QLocale().formattedDataSize(4500));
+    }
+
+    // Packages (applications and alike) are one item: they sort with the
+    // files, do not open as folders, get the platform's picture and its name
+    // for their kind. The platform is asked once per extension.
+    void packagesAreOneItem()
+    {
+        FolderModel folder; // lists the home folder: before the counting starts
+        QStringList asked;
+        core::setPackageKindFunction([&asked](const QString &extension) {
+            asked.append(extension);
+            return extension == "app" ? core::PackageKind{true, "Application"} : core::PackageKind{};
+        });
+        const auto reset = qScopeGuard([] { core::setPackageKindFunction({}); });
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const char *folder : {"Tool.app/Contents", "Other.APP/Contents", "notes.d", "zeta"})
+            QVERIFY(QDir(dir.path()).mkpath(folder));
+        for (const char *file : {"Tool.app/Contents/Info.plist", "Other.APP/Contents/Info.plist", "middle.txt"}) {
+            QFile made(dir.filePath(file));
+            QVERIFY(made.open(QIODevice::WriteOnly));
+        }
+
+        folder.setPath(dir.path());
+        QStringList listed;
+        for (int row = 0; row < folder.rowCount(); ++row)
+            listed.append(folder.data(folder.index(row), FolderModel::NameRole).toString());
+        QCOMPARE(listed, QStringList({"notes.d", "zeta", "middle.txt", "Other.APP", "Tool.app"}));
+        std::sort(asked.begin(), asked.end());
+        QCOMPARE(asked, QStringList({"app", "d"})); // once per extension, in lower case
+
+        const int tool = folder.rowOf(dir.filePath("Tool.app"));
+        const QModelIndex index = folder.index(tool);
+        QVERIFY(folder.isPackageAt(tool) && !folder.isDirAt(tool));
+        QVERIFY(!folder.data(index, FolderModel::IsDirRole).toBool());
+        QVERIFY(folder.data(index, FolderModel::SizeRole).toString().isEmpty()); // no size, as a folder
+        QVERIFY(folder.data(index, FolderModel::ThumbnailRole).toString().endsWith("/Tool.app"));
+        QCOMPARE(folder.data(index, FolderModel::IconNameRole).toString(), QString("application-x-executable"));
+        const int notes = folder.rowOf(dir.filePath("notes.d"));
+        QVERIFY(folder.isDirAt(notes) && !folder.isPackageAt(notes));
+        QVERIFY(folder.data(folder.index(notes), FolderModel::ThumbnailRole).toString().isEmpty());
+
+        folder.open(tool);
+        QCOMPARE(folder.path(), QDir(dir.path()).absolutePath()); // opening is the app's business
+        folder.setPath(dir.filePath("Tool.app")); // Show Package Contents
+        QCOMPARE(folder.rowCount(), 1);
+
+        // By type, packages are named as the platform names them.
+        folder.setPath(dir.path());
+        folder.setSortKey(static_cast<int>(SortKey::Type));
+        QCOMPARE(folder.rowOf(dir.filePath("Tool.app")), 3); // "Application" before the text file's type
+
+        core::ItemProperties properties;
+        properties.setPaths({dir.filePath("Tool.app")});
+        QCOMPARE(properties.kind(), QString("Application"));
+        QVERIFY(properties.thumbnail().endsWith("/Tool.app"));
+        QTRY_VERIFY(!properties.isBusy());
+        QVERIFY(properties.contents().isEmpty()); // one item, as in Finder
+
+        // Without the platform, well-known extensions still count.
+        core::setPackageKindFunction({});
+        QVERIFY(core::isPackage(QFileInfo(dir.filePath("Tool.app"))));
+        QCOMPARE(core::packageKindOf(QFileInfo(dir.filePath("Tool.app"))).description, QString("Application"));
+        QVERIFY(!core::isPackage(QFileInfo(dir.filePath("notes.d"))));
+        QVERIFY(!core::isPackage(QFileInfo(dir.filePath("middle.txt"))));
     }
 };
 

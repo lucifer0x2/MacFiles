@@ -36,8 +36,6 @@ public:
     void start(const SearchQuery &query, const QStringList &folders);
     void stop();
     bool isRunning() const { return m_running; }
-    // A folder macOS shows as a single item, such as an application.
-    static bool isPackage(const QFileInfo &info);
 
     static constexpr int FlushInterval = 250; // ms between batches, as upstream
 

@@ -27,8 +27,11 @@ history and the docs, not here.
   `nautilus-search-hit.c`) for its design and relevance; walking is done by fd and names are
   matched by our own `NameMatcher` (see `docs/ARCHITECTURE.md`, Search). Content search upstream depends on LocalSearch, which does not exist
   on macOS; a content provider is out of scope until someone designs an index.
-- **7** covers behavior that differs from Linux because of the platform, not styling. Until it
-  is done a bundle behaves like a plain folder.
+- **7** covers behavior that differs from Linux because of the platform, not styling. Packages
+  are done (see `docs/ARCHITECTURE.md`, Packages). Left for later: a drop on an application
+  opens the files with it; packages known only by the bundle bit (no extension); the trashes of
+  other volumes; Finder Kind for other files (Qt's type names are used); Get Info size of a
+  package counted as Finder does (allocated size).
 - **1, cancel**: `QFile::copy` cannot stop inside a file, so a cross-volume move of a large
   file cannot be cancelled and its progress stays at 0 until it ends. Plan: copy in chunks (or
   `copyfile(3)` with its progress callback, behind a function the platform layer injects, like

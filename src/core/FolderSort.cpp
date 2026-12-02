@@ -17,10 +17,12 @@ void sortEntries(QList<FolderEntry> &entries, SortKey key, bool descending)
     // Negative when `a` sorts first, by the chosen key alone.
     const auto byKey = [key](const FolderEntry &a, const FolderEntry &b) -> int {
         switch (key) {
-        case SortKey::Size:
-            if (a.info.isDir() || a.info.size() == b.info.size())
-                return 0;
-            return a.info.size() < b.info.size() ? -1 : 1;
+        case SortKey::Size: {
+            // Folders compare equal among themselves; packages count as the smallest files.
+            const qint64 first = a.info.isDir() ? -1 : a.info.size();
+            const qint64 second = b.info.isDir() ? -1 : b.info.size();
+            return first == second ? 0 : (first < second ? -1 : 1);
+        }
         case SortKey::Modified: {
             const qint64 first = a.info.lastModified().toMSecsSinceEpoch();
             const qint64 second = b.info.lastModified().toMSecsSinceEpoch();
@@ -48,8 +50,9 @@ void sortEntries(QList<FolderEntry> &entries, SortKey key, bool descending)
     std::stable_sort(order.begin(), order.end(), [&](qsizetype i, qsizetype j) {
         const FolderEntry &a = entries.at(i);
         const FolderEntry &b = entries.at(j);
-        if (a.info.isDir() != b.info.isDir())
-            return a.info.isDir();
+        const bool aFolder = a.info.isDir() && !a.package;
+        if (aFolder != (b.info.isDir() && !b.package))
+            return aFolder;
         int result = key == SortKey::Type ? types.at(i).compare(types.at(j)) : byKey(a, b);
         if (result == 0)
             result = names.at(i).compare(names.at(j));

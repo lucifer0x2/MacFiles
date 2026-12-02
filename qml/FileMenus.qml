@@ -20,10 +20,10 @@ QtObject {
     function openForSelection(x, y) {
         const actions = root.actions
         const single = actions.count === 1
-        const items = [
-            entry(qsTr("Open"), "document-open", () => actions.openSelection()),
-            separator,
-        ]
+        const items = [entry(qsTr("Open"), "document-open", () => actions.openSelection())]
+        if (actions.singlePackage()) // macOS: an application or alike opens; its content is a step away
+            items.push(entry(qsTr("Show Package Contents"), "folder", () => actions.showPackageContents()))
+        items.push(separator)
         if (Trash.holds(Folder.path)) {
             const paths = actions.selectedPaths
             items.push(entry(qsTr("Restore from Trash"), "go-jump", () => Trash.restore(paths), Trash.canRestore(paths)),

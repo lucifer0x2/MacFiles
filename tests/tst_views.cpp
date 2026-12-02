@@ -1,4 +1,5 @@
 // The two views of a folder: grid and list, zoom, column sorting, thumbnails.
+#include "ThumbnailProvider.h"
 #include "UiHarness.h"
 
 #include <QImage>
@@ -337,6 +338,29 @@ private slots:
         QTRY_VERIFY(loaded());
         // Decoded at the size it is shown, not at the file's 400 x 200.
         QVERIFY(loaded()->property("implicitWidth").toReal() <= 64);
+    }
+
+    // An application shows the icon the platform gives it, in both views.
+    void packagesShowTheirOwnIcon()
+    {
+        const QString tool = ui.dir.filePath("home/Tool.app");
+        QVERIFY(QDir().mkpath(tool + "/Contents"));
+        ui.folder.refreshNow();
+        const auto loaded = [&] { return findItem(ui.view, [](QQuickItem *item) {
+            const QString source = item->property("source").toString();
+            return source.startsWith("image://thumbnail/") && source.endsWith("Tool.app")
+                && item->property("status").toInt() == 1; }); }; // Image.Ready
+        QTRY_VERIFY(loaded());
+        ui.settings.setGrid(true);
+        QTRY_VERIFY(loaded());
+        QVERIFY(loaded()->property("implicitWidth").toReal() > 0);
+
+        ThumbnailProvider provider;
+        QSize size;
+        const QImage icon = provider.requestImage("1/" + tool, &size, QSize(48, 48));
+        QCOMPARE(icon.size(), QSize(48, 48));
+        QCOMPARE(size, QSize(48, 48));
+        QVERIFY(icon.pixelColor(24, 24).alpha() > 0); // drawn, not blank
     }
 };
 
