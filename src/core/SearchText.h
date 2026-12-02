@@ -8,7 +8,7 @@ namespace core {
 
 // Text prepared for comparison: accents removed, case folded, and some letters
 // that carry no accent to remove written as their base letter ("đ" as "d",
-// "ø" as "o"), so "Đường" and "duong" compare equal. `wordStart` marks the
+// "ø" as "o"), so "Øresund" and "oresund" compare equal. `wordStart` marks the
 // characters of `text` that begin a word: the first one, those after a
 // character that is neither letter nor digit, a capital after a small letter
 // ("myReport") and a change between letters and digits ("photo2024").

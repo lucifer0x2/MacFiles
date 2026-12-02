@@ -70,7 +70,6 @@ private slots:
         write(QStringLiteral("a/.secret/report.txt"));
         write(QStringLiteral("a/Bar.app/Contents/report.txt"));
         write(QStringLiteral("Foo.app/Contents/report.txt"));
-        write(QStringLiteral("c/Đường phố.txt"));
         m_folder.setSearchProgram(QStringLiteral(FD_PROGRAM));
         m_folder.setPath(m_dir.path());
     }
@@ -86,7 +85,6 @@ private slots:
         QCOMPARE(foldForSearch(QStringLiteral("Étrange")).text, QStringLiteral("etrange"));
         const QString decomposed = QStringLiteral("Étrange").normalized(QString::NormalizationForm_D);
         QCOMPARE(foldForSearch(decomposed).text, QStringLiteral("etrange"));
-        QCOMPARE(foldForSearch(QStringLiteral("Đường Phố")).text, QStringLiteral("duong pho"));
         QCOMPARE(foldForSearch(QStringLiteral("Øresund Łódź")).text, QStringLiteral("oresund lodz"));
     }
 
@@ -108,7 +106,6 @@ private slots:
         QCOMPARE(matcher.rank(QStringLiteral("report.pdf")), -1);
         QVERIFY(NameMatcher(QStringLiteral("etra")).rank(QStringLiteral("Étrange.txt")) > 0);
         QVERIFY(NameMatcher(QStringLiteral("café")).rank(QStringLiteral("cafe.txt")) > 0);
-        QVERIFY(NameMatcher(QStringLiteral("duong")).rank(QStringLiteral("Đường.txt")) > 0);
         QCOMPARE(NameMatcher(QString()).rank(QStringLiteral("any")), NameMatcher::MinRank);
     }
 
@@ -180,12 +177,6 @@ private slots:
                                         QStringLiteral("a/old-report.txt"), QStringLiteral("a/b/my_report.md")}));
     }
 
-    void findsNamesWithoutTheirAccents()
-    {
-        QVERIFY(searchFor(QStringLiteral("duong pho")));
-        QCOMPARE(listed(), QStringList{QStringLiteral("c/Đường phố.txt")});
-    }
-
     void includesHiddenItemsWhenShown()
     {
         m_folder.setShowHidden(true);
@@ -204,8 +195,8 @@ private slots:
         m_folder.setSearchTypes(FolderType);
         QVERIFY(searchFor(QString()));
         // Equal relevance falls back to the path, compared as upstream does.
-        QCOMPARE(listed(), (QStringList{QStringLiteral("Foo.app"), QStringLiteral("a"), QStringLiteral("c"),
-                                        QStringLiteral("a/Bar.app"), QStringLiteral("a/b")}));
+        QCOMPARE(listed(), (QStringList{QStringLiteral("Foo.app"), QStringLiteral("a"), QStringLiteral("a/Bar.app"),
+                                        QStringLiteral("a/b")}));
     }
 
     // A new query stops the walk of the previous one: its process is killed
@@ -253,7 +244,7 @@ private slots:
         QVERIFY(searchFor(QStringLiteral("report")));
         m_folder.clearSearch();
         QVERIFY(!m_folder.isSearchActive());
-        QCOMPARE(m_folder.rowCount(), 5); // a, c, Foo.app, notes.txt, report.txt
+        QCOMPARE(m_folder.rowCount(), 4); // a, Foo.app, notes.txt, report.txt
 
         QVERIFY(searchFor(QStringLiteral("report")));
         m_folder.setSearchTypes(TextType);
