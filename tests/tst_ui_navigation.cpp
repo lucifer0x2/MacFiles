@@ -252,7 +252,7 @@ private slots:
     }
 
     // An application opens with a double-click or File > Open instead of being
-    // entered; "Show Package Contents" enters it. Nothing is launched: the
+    // entered; "Show Contents" enters it. Nothing is launched: the
     // harness only records what would have opened.
     void packagesOpenAndShowTheirContentsOnRequest()
     {
@@ -292,16 +292,16 @@ private slots:
         };
         QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.rowPoint(0));
         QTRY_VERIFY(menu->property("open").toBool());
-        QVERIFY(!texts().contains("Show Package Contents"));
+        QVERIFY(!texts().contains("Show Contents"));
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QTRY_VERIFY(ui.view->isEnabled());
 
         QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.rowPoint(5));
         QTRY_VERIFY(menu->property("open").toBool());
-        QCOMPARE(texts().mid(0, 2), (QStringList{"Open", "Show Package Contents"}));
+        QCOMPARE(texts().mid(0, 2), (QStringList{"Open", "Show Contents"}));
         QVERIFY(!texts().contains("Paste Into Folder") && !texts().contains("Add to Bookmarks"));
         QTest::keyClick(ui.window, Qt::Key_Down); // Open
-        QTest::keyClick(ui.window, Qt::Key_Down); // Show Package Contents
+        QTest::keyClick(ui.window, Qt::Key_Down); // Show Contents
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTRY_COMPARE(ui.folder.path(), tool);
         QCOMPARE(ui.names(), QStringList{"Contents"});

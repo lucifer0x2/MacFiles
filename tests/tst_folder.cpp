@@ -341,7 +341,7 @@ private slots:
 
         folder.open(tool);
         QCOMPARE(folder.path(), QDir(dir.path()).absolutePath()); // opening is the app's business
-        folder.setPath(dir.filePath("Tool.app")); // Show Package Contents
+        folder.setPath(dir.filePath("Tool.app")); // Show Contents
         QCOMPARE(folder.rowCount(), 1);
 
         // By type, packages are named as the platform names them.

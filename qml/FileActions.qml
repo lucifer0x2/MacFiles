@@ -167,8 +167,8 @@ QtObject {
 
     // --- actions -------------------------------------------------------------
 
-    // Enters the selected package as a folder, as Finder's command of that name.
-    function showPackageContents() {
+    // Show Contents: enters the selected package as a folder.
+    function showContents() {
         const path = singlePackage()
         if (path)
             Folder.path = path

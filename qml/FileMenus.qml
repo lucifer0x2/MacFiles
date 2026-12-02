@@ -22,7 +22,7 @@ QtObject {
         const single = actions.count === 1
         const items = [entry(qsTr("Open"), "document-open", () => actions.openSelection())]
         if (actions.singlePackage()) // macOS: an application or alike opens; its content is a step away
-            items.push(entry(qsTr("Show Package Contents"), "folder", () => actions.showPackageContents()))
+            items.push(entry(qsTr("Show Contents"), "folder", () => actions.showContents()))
         items.push(separator)
         if (Trash.holds(Folder.path)) {
             const paths = actions.selectedPaths

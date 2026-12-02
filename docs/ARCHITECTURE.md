@@ -121,7 +121,7 @@ no drop target, and it sorts with the files, as in Finder. Its picture goes thro
 thumbnail path: the `thumbnail` role names it, and `ThumbnailProvider` draws the icon Finder
 shows (`platform::fileIcon`, `NSWorkspace iconForFile:`) for a folder instead of decoding an
 image; until that has loaded a generic application or package icon stands in. The drag picture
-is a grab of the item, so it shows the same icon. "Show Package Contents" in the context menu
+is a grab of the item, so it shows the same icon. "Show Contents" in the context menu
 enters it as a folder. Properties name its kind as the type database does ("Application") and
 do not count its content as items.
 
