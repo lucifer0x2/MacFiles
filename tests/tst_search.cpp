@@ -210,8 +210,8 @@ private slots:
         QFile file(script);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("#!/bin/sh\nfor last; do :; done\n"
-                   "touch \"$last/axis_$$\"\n"
-                   "while true; do printf '%s/axis_%s\\0' \"$last\" \"$$\"; sleep 0.02; done\n");
+                   "touch \"$last/walk_$$\"\n"
+                   "while true; do printf '%s/walk_%s\\0' \"$last\" \"$$\"; sleep 0.02; done\n");
         file.close();
         QVERIFY(file.setPermissions(file.permissions() | QFileDevice::ExeOwner));
 
@@ -223,13 +223,13 @@ private slots:
         };
         const QString folder = tools.filePath(QStringLiteral("walked"));
         QVERIFY(QDir().mkpath(folder));
-        SearchQuery query{QStringLiteral("axis"), tools.path()};
+        SearchQuery query{QStringLiteral("walk"), tools.path()};
         engine.start(query, {folder});
         QVERIFY(found.wait(5000));
         const qint64 first = pidOf(found.last().at(0).value<QList<FolderEntry>>());
         QCOMPARE(::kill(pid_t(first), 0), 0); // still walking
 
-        query.text = QStringLiteral("axis_");
+        query.text = QStringLiteral("walk_");
         engine.start(query, {folder});
         found.clear();
         QTRY_VERIFY_WITH_TIMEOUT(::kill(pid_t(first), 0) == -1 && errno == ESRCH, 2000);
